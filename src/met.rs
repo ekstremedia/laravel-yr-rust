@@ -45,8 +45,8 @@ trait Product: Serialize + DeserializeOwned + Send + Sync + 'static {
     /// What the body of a `200` or `203` says.
     fn read(body: &[u8]) -> Result<Self, Error>;
 
-    /// What a `422` amounts to, and for how long, when the product covers only some of the world.
-    /// Otherwise a `422` is a refusal like any other.
+    /// What a `422` for a place outside the area amounts to, and for how long, when the product
+    /// covers only some of the world. Otherwise, and for any other `422`, it is a refusal.
     fn outside_area() -> Option<(Self, SignedDuration)> {
         None
     }
@@ -81,7 +81,7 @@ impl Product for Nowcast {
         Self::read(body)
     }
 
-    /// MET covers the Nordics only and says so with a `422`. It is kept for an hour, although its
+    /// MET covers the Nordics only and says so with a `422`. That is kept for an hour, although its
     /// `Expires` is now: the area does not move, so there is no reason to ask again.
     fn outside_area() -> Option<(Self, SignedDuration)> {
         Some((Self::outside_area(), SignedDuration::from_hours(1)))
@@ -519,7 +519,9 @@ async fn exchange<P: Product>(user_agent: &UserAgent, place: Place, kept: Option
         203 => tracing::warn!("MET answered 203: this version of {} is deprecated", P::API),
         // Without a copy to renew, a 304 is a refusal like any other.
         304 if kept.is_some() => return Ok(Asked::Unchanged(response)),
-        422 => {
+        // Only a `422` that says so is about the area. Any other, such as one about what was asked,
+        // tells nothing about the place.
+        422 if says_outside_area(&response) => {
             let (product, fresh) = P::outside_area().ok_or(Error::Refused(status))?;
             let now = now();
 
@@ -546,6 +548,14 @@ async fn exchange<P: Product>(user_agent: &UserAgent, place: Place, kept: Option
     }
 
     Ok(Asked::Sent(Kept::from_response(&response, now())?))
+}
+
+/// Whether MET refuses a place for being outside the area it covers, which it says in
+/// `X-ErrorClass`.
+fn says_outside_area(response: &Response) -> bool {
+    response
+        .header("x-errorclass")
+        .is_some_and(|class| class.eq_ignore_ascii_case("Outsidegeographicarea"))
 }
 
 /// Stop all requests, for every place and process, for `length`. A pause already on that ends later

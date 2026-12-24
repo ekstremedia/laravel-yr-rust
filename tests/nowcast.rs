@@ -4,7 +4,7 @@
 mod common;
 
 use common::{
-    MET, NOON, USER_AGENT, configure, create, document, fake, forecast, forecast_at, gzip, http_date, sent,
+    Logs, MET, NOON, USER_AGENT, configure, create, document, fake, forecast, forecast_at, gzip, http_date, sent,
     stop_the_clock,
 };
 use laravel::cache;
@@ -353,6 +353,94 @@ async fn outside_the_area_is_not_a_refusal(app: Application) {
     nowcast(&app).await.expect("a nowcast");
 
     http.assert_sent_count(2);
+}
+
+/// A `422` that does not say the place is outside the area, such as one about what was asked.
+fn unprocessable(class: Option<&str>) -> FakeResponse {
+    let response = client::response().status(422).body("422 Unprocessable Entity");
+
+    match class {
+        Some(class) => response.header("x-errorclass", class),
+        None => response,
+    }
+}
+
+#[laravel::test(app = create)]
+async fn any_other_422_is_a_refusal_and_says_nothing_about_the_radar(app: Application) {
+    stop_the_clock(&app);
+    // While `tracing` knows of but one subscriber, it asks the one on whichever thread meets a
+    // `warn!` first, and a parallel test without one switches it off. With two it asks them all.
+    let _second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
+    let (logs, _guard) = Logs::capture();
+
+    for (case, class) in [None, Some("Invalidparameter"), Some("")].into_iter().enumerate() {
+        let latitude = 60.0 + case as f64;
+        let http = fake().with(MET, client::sequence().push(unprocessable(class)).when_empty(covered()));
+
+        let answer = nowcast_at(&app, latitude, 10.0).await;
+
+        assert!(
+            matches!(&answer, Err(Error::Refused(status)) if *status == 422),
+            "{class:?}: {answer:?}",
+        );
+        let warnings = logs.text().matches("No nowcast from MET").count();
+        assert_eq!(warnings, case + 1, "{class:?}: {}", logs.text());
+        // Held for a minute like any other failure, then asked again.
+        assert!(matches!(nowcast_at(&app, latitude, 10.0).await, Err(Error::NotNow)));
+        http.assert_sent_count(1);
+        app.travel(1.minute());
+        nowcast_at(&app, latitude, 10.0).await.expect("a nowcast");
+        http.assert_sent_count(2);
+    }
+}
+
+#[laravel::test(app = create)]
+async fn any_other_422_leaves_the_old_copy_in_place(app: Application) {
+    stop_the_clock(&app);
+    let http = fake().with(MET, client::sequence().push(covered()).when_empty(unprocessable(None)));
+    let first = nowcast(&app).await.expect("a nowcast");
+
+    app.travel(2.minutes());
+    let old = nowcast(&app).await.expect("the old nowcast");
+
+    assert_eq!(old.nowcast, first.nowcast);
+    assert!(old.stale);
+    http.assert_sent_count(2);
+}
+
+#[laravel::test(app = create)]
+async fn the_error_class_of_an_outside_place_is_read_in_any_case(app: Application) {
+    let _http = fake().with(MET, unprocessable(Some("OutsideGeographicArea")));
+
+    let answer = nowcast(&app).await.expect("an answer");
+
+    assert_eq!(answer.nowcast.radar, Radar::NoCoverage);
+}
+
+#[laravel::test(app = create)]
+async fn a_rate_below_zero_is_no_rate(app: Application) {
+    let mut document: Value = serde_json::from_str(COVERED).expect("JSON");
+    document["properties"]["timeseries"][1]["data"]["instant"]["details"]["precipitation_rate"] = json!(-1.0);
+
+    let nowcast = read(&app, document.to_string()).await.expect("a nowcast");
+
+    let Radar::Covered(steps) = nowcast.radar else {
+        panic!("coverage: {:?}", nowcast.radar);
+    };
+    let times: Vec<Timestamp> = steps.iter().map(|step| step.time).collect();
+    assert_eq!(times, [timestamp(0), timestamp(10), timestamp(20)]);
+}
+
+#[laravel::test(app = create)]
+async fn coverage_with_nothing_but_rates_below_zero_is_not_dry(app: Application) {
+    let mut document: Value = serde_json::from_str(COVERED).expect("JSON");
+    for step in document["properties"]["timeseries"].as_array_mut().expect("steps") {
+        step["data"]["instant"]["details"]["precipitation_rate"] = json!(-999.0);
+    }
+
+    let nowcast = read(&app, document.to_string()).await.expect("a nowcast");
+
+    assert_eq!(nowcast.radar, Radar::Unavailable);
 }
 
 #[laravel::test(app = create)]

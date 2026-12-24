@@ -32,11 +32,15 @@ pub struct Nowcast {
 /// Whether the weather radar sees a place (MET's `radar_coverage`), and if so what it expects.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Radar {
-    /// `ok`. The steps are in time order, five minutes apart and never empty. The first may lie a
-    /// few minutes back. A step for which MET gives no rate is left out, so there may be holes.
+    /// `ok`. The steps are in time order, about five minutes apart and never empty. A step for
+    /// which MET gives no rate, or one below zero, is left out.
+    ///
+    /// Coverage does not promise steps ahead of now: there may be a single step, there may be holes,
+    /// and in an old answer all of them may have passed. Look at the steps from now on, and call a
+    /// place dry only as far ahead as they reach without a hole.
     Covered(Vec<NowcastStep>),
     /// `temporarily unavailable`: the radar is down for now. Also a state this version does not
-    /// know, and an `ok` without a single rate.
+    /// know, and an `ok` without a single usable rate.
     Unavailable,
     /// `no coverage`: the place is beyond the radar's range or hidden from it by the terrain, or it
     /// is outside the Nowcast's area (the Nordics).
@@ -164,7 +168,13 @@ struct Summary {
 
 impl Entry {
     fn step(self) -> Option<NowcastStep> {
-        let precipitation_rate = self.data.instant.details.precipitation_rate?;
+        // A rate below zero is a marker or a fault, not a dry moment.
+        let precipitation_rate = self
+            .data
+            .instant
+            .details
+            .precipitation_rate
+            .filter(|rate| *rate >= 0.0)?;
 
         Some(NowcastStep {
             time: self.time,

@@ -183,24 +183,39 @@ Denmark. `nowcast` fetches it as `forecast` does, with the same pauses and the s
 requests together, and answers with `fetched_at`, `expires` and `stale` too.
 
 ```rust,no_run
+use laravel::time::SignedDuration;
 use laravel_yr::{Error, MetClient, Place, Radar};
 
+/// Whether rain or snow is expected from now on, or `None` when the radar does not tell.
 async fn rain_is_coming(met: &MetClient) -> Result<Option<bool>, Error> {
     let answer = met.nowcast(Place::new(59.9139, 10.7522, None)?).await?;
+    // Not known, which is not the same as dry.
+    let Radar::Covered(steps) = answer.nowcast.radar else {
+        return Ok(None);
+    };
 
-    Ok(match answer.nowcast.radar {
-        Radar::Covered(steps) => Some(steps.iter().any(|step| step.precipitation_rate > 0.0)),
-        // Not known, which is not the same as dry.
-        Radar::Unavailable | Radar::NoCoverage => None,
-    })
+    // The steps from now on, for as far as they go without a hole.
+    let now = laravel::now().timestamp();
+    let (mut until, mut wet) = (now, false);
+    for step in steps.iter().filter(|step| step.time >= now) {
+        if step.time.duration_since(until) > SignedDuration::from_mins(5) {
+            break;
+        }
+        until = step.time;
+        wet |= step.precipitation_rate > 0.0;
+    }
+
+    // MET reaches about 110 minutes from the first step. Much less than that says too little.
+    Ok((until.duration_since(now) >= SignedDuration::from_mins(90)).then_some(wet))
 }
 ```
 
 `nowcast.radar` is one of three:
 
 - `Covered`, with a step for about every fifth minute: its time and `precipitation_rate`, in mm an
-  hour. The first step may lie a few minutes back, so compare each with the clock. A step for which
-  MET gives no rate is left out.
+  hour. A step for which MET gives no rate, or one below zero, is left out. Coverage does not promise
+  steps ahead of now: there may be a single step or holes, and the first ones, or in an old answer all
+  of them, lie in the past. Look at those from now on, and call a place dry only as far as they reach.
 - `Unavailable`: the radar is down, or MET says something this version does not know.
 - `NoCoverage`: the radar does not reach the place, or a mountain is in the way, or it is outside the
   Nordics.
@@ -210,8 +225,9 @@ the symbol of the next hour, which tells rain from sleet and snow. It comes from
 and is there without radar coverage too.
 
 A nowcast is current until MET's `Expires`, at least a minute, and a stale one is at most 10 minutes
-past that: then there is no answer. A place outside the Nordics, which MET refuses with a `422`, is
-answered as `NoCoverage` with no `updated_at`, and not asked for again for an hour.
+past that: then there is no answer. A place outside the Nordics, which MET refuses with a `422` and
+`X-ErrorClass: Outsidegeographicarea`, is answered as `NoCoverage` with no `updated_at`, and not
+asked for again for an hour. Any other `422` is an error like any other refusal.
 
 ## Credit
 

@@ -4,8 +4,10 @@
 
 - `MetClient::nowcast`: the rain and snow MET's Nowcast 2.0 expects in the next two hours, with the
   symbol for the next hour, or that the radar is down or does not see the place. It is current for at
-  least a minute and used for at most 10 minutes past that. A place outside the Nordics is answered
-  as not covered and not asked for again for an hour.
+  least a minute and used for at most 10 minutes past that. A step without a rate, or with one below
+  zero, is left out. A place outside the Nordics, as MET's `422` with
+  `X-ErrorClass: Outsidegeographicarea` says, is answered as not covered and not asked for again for
+  an hour. Any other `422` is a refusal.
 - The pause after a `403` or `429` and the limit on requests are one for forecasts and nowcasts.
 - Nothing changes for forecasts, also not the copies already in the cache.
 
