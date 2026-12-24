@@ -1,0 +1,30 @@
+{
+  "type": "Feature",
+  "properties": {
+    "meta": { "updated_at": "2026-03-10T11:17:13Z" },
+    "timeseries": [
+      {
+        "time": "2026-03-10T14:00:00Z",
+        "data": {
+          "instant": { "details": {} },
+          "next_12_hours": { "summary": { "symbol_code": "cloudy" }, "details": {} }
+        }
+      },
+      {
+        "time": "2026-03-10T12:00:00Z",
+        "data": {
+          "instant": { "details": { "air_temperature": null } },
+          "next_1_hours": { "summary": { "symbol_code": "ashcloud_day" } },
+          "next_6_hours": { "details": { "precipitation_amount": 2.5 } }
+        }
+      },
+      {
+        "time": "2026-03-10T13:00:00Z",
+        "data": {
+          "instant": { "details": { "wind_speed": 3.0 } },
+          "next_6_hours": { "summary": {}, "details": {} }
+        }
+      }
+    ]
+  }
+}

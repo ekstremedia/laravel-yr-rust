@@ -1,0 +1,4 @@
+/target
+# A library: the application that uses it locks the versions.
+/Cargo.lock
+.env
