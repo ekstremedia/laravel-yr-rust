@@ -15,7 +15,7 @@ use laravel::config::Section;
 /// ```
 #[derive(Debug, Clone, Section)]
 pub struct YrConfig {
-    /// Whether forecasts are fetched at all. Switched off, the application needs no
+    /// Whether forecasts and nowcasts are fetched at all. Switched off, the application needs no
     /// identification and nothing is ever sent to MET.
     #[env("YR_ENABLED", default = true)]
     pub enabled: bool,

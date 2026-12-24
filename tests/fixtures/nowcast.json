@@ -1,0 +1,42 @@
+{
+  "type": "Feature",
+  "geometry": { "type": "Point", "coordinates": [10.7522, 59.9139, 5] },
+  "properties": {
+    "meta": {
+      "updated_at": "2026-03-10T11:57:12Z",
+      "units": {
+        "air_temperature": "celsius",
+        "precipitation_amount": "mm",
+        "precipitation_rate": "mm/h",
+        "wind_speed": "m/s"
+      },
+      "radar_coverage": "ok"
+    },
+    "timeseries": [
+      {
+        "time": "2026-03-10T12:00:00Z",
+        "data": {
+          "instant": {
+            "details": {
+              "air_temperature": 3.4,
+              "apparent_air_temperature": 1.2,
+              "precipitation_rate": 0.0,
+              "relative_humidity": 81.0,
+              "wind_from_direction": 190.0,
+              "wind_speed": 2.5,
+              "wind_speed_of_gust": 5.5
+            }
+          },
+          "next_1_hours": {
+            "summary": { "symbol_code": "lightrain" },
+            "details": { "precipitation_amount": 0.4 }
+          }
+        }
+      },
+      { "time": "2026-03-10T12:05:00Z", "data": { "instant": { "details": { "precipitation_rate": 0.3 } } } },
+      { "time": "2026-03-10T12:10:00Z", "data": { "instant": { "details": { "precipitation_rate": 1.7 } } } },
+      { "time": "2026-03-10T12:15:00Z", "data": { "instant": { "details": {} } } },
+      { "time": "2026-03-10T12:20:00Z", "data": { "instant": { "details": { "precipitation_rate": 10.6 } } } }
+    ]
+  }
+}

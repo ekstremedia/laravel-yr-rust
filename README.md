@@ -1,7 +1,8 @@
 # laravel-yr
 
 Weather forecasts from MET Norway for [Laravel for Rust](https://github.com/laravel/rust-framework),
-fetched by MET's rules and typed: hour by hour, day by day, with icons and sunset. The Rust sister of
+fetched by MET's rules and typed: hour by hour, day by day, with icons and sunset, and the rain of
+the next two hours from the weather radar. The Rust sister of
 [ekstremedia/laravel-yr](https://github.com/ekstremedia/laravel-yr).
 
 **This is an unofficial package.** It is not made or endorsed by MET Norway, NRK or Yr.
@@ -17,9 +18,9 @@ The package keeps these of MET's rules itself:
   and without one, or with an address at `example.com`, `.org` or `.net`, your application does not
   start.
 - Coordinates are sent with at most four decimals.
-- A forecast is not asked for again before it expires, and one you have counts as current for at
-  least 30 minutes (and at most two days, whatever `Expires` says). After that the request carries
-  `If-Modified-Since`.
+- Nothing is asked for again before it expires, and what you have counts as current for at least
+  30 minutes for a forecast and 1 minute for a nowcast (and at most two days, whatever `Expires`
+  says). After that the request carries `If-Modified-Since`.
 - Requests ask for gzip, and all of them together stay under half of MET's limit of 20 a second.
 - When MET says to slow down (`429`) or refuses you (`403`), every request stops for at least a
   minute, and a longer pause is never cut short.
@@ -27,13 +28,13 @@ The package keeps these of MET's rules itself:
   has disconnected, unless the application stops first.
 
 **Waiting for `Expires`, the limit on all requests together and the pauses hold only with a cache
-store that keeps what is put in it and is shared by every process.** The forecasts, the pauses, the
-locks and the count of requests live in the application's cache. With `CACHE_STORE=discard` nothing
-is kept at all. With `CACHE_STORE=memory`, which Laravel uses when none is set, each process keeps
+store that keeps what is put in it and is shared by every process.** The forecasts and nowcasts, the
+pauses, the locks and the count of requests live in the application's cache. With
+`CACHE_STORE=discard` nothing is kept at all. With `CACHE_STORE=memory`, which Laravel uses when none is set, each process keeps
 its own and forgets it when it restarts. Use `database` or `redis`.
 
-With the `database` store on your application's own connection, call `forecast` outside a database
-transaction: it asks MET from a spawned task, and the framework refuses that task's queries while the
+With the `database` store on your application's own connection, call `forecast` and `nowcast`
+outside a database transaction: it asks MET from a spawned task, and the framework refuses that task's queries while the
 transaction is open.
 
 These are yours to keep:
@@ -49,7 +50,7 @@ It is not on crates.io. In `Cargo.toml`:
 
 ```toml
 [dependencies]
-laravel-yr = { git = "https://github.com/ekstremedia/laravel-yr-rust", tag = "v0.1.0" }
+laravel-yr = { git = "https://github.com/ekstremedia/laravel-yr-rust", tag = "v0.2.0" }
 ```
 
 Add the provider:
@@ -68,11 +69,11 @@ And say who you are, in `.env`:
 ```dotenv
 # Your application's name and a way to reach you: an email address, a website or a domain name.
 YR_USER_AGENT="my-app/1.0 (your website or email address)"
-# true unless set. false: nothing is sent, no identification is needed, and forecasts are a 404.
+# true unless set. false: nothing is sent, no identification is needed, and every answer is a 404.
 YR_ENABLED=true
 ```
 
-The forecasts are kept in the application's cache, so every process has to share a cache store that
+What MET answers is kept in the application's cache, so every process has to share a cache store that
 keeps them ([above](#before-you-use-it)).
 
 ## A forecast
@@ -174,6 +175,43 @@ code and no icon.
 
 `Sun::on(place, date, &zone)` works them out with no request, to within about two minutes, or says
 that it is midnight sun or polar night. It does not know about hills.
+
+## The next two hours
+
+MET's Nowcast is made from the weather radar every 5 minutes, for Norway, Sweden, Finland and
+Denmark. `nowcast` fetches it as `forecast` does, with the same pauses and the same limit on all
+requests together, and answers with `fetched_at`, `expires` and `stale` too.
+
+```rust,no_run
+use laravel_yr::{Error, MetClient, Place, Radar};
+
+async fn rain_is_coming(met: &MetClient) -> Result<Option<bool>, Error> {
+    let answer = met.nowcast(Place::new(59.9139, 10.7522, None)?).await?;
+
+    Ok(match answer.nowcast.radar {
+        Radar::Covered(steps) => Some(steps.iter().any(|step| step.precipitation_rate > 0.0)),
+        // Not known, which is not the same as dry.
+        Radar::Unavailable | Radar::NoCoverage => None,
+    })
+}
+```
+
+`nowcast.radar` is one of three:
+
+- `Covered`, with a step for about every fifth minute: its time and `precipitation_rate`, in mm an
+  hour. The first step may lie a few minutes back, so compare each with the clock. A step for which
+  MET gives no rate is left out.
+- `Unavailable`: the radar is down, or MET says something this version does not know.
+- `NoCoverage`: the radar does not reach the place, or a mountain is in the way, or it is outside the
+  Nordics.
+
+Only `Covered` has steps, so that the others cannot be mistaken for dry weather. `nowcast.symbol` is
+the symbol of the next hour, which tells rain from sleet and snow. It comes from MET's forecast model
+and is there without radar coverage too.
+
+A nowcast is current until MET's `Expires`, at least a minute, and a stale one is at most 10 minutes
+past that: then there is no answer. A place outside the Nordics, which MET refuses with a `422`, is
+answered as `NoCoverage` with no `updated_at`, and not asked for again for an hour.
 
 ## Credit
 

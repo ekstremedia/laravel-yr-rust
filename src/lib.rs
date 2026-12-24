@@ -1,6 +1,6 @@
-//! MET Norway's weather forecasts for Laravel for Rust, fetched by MET's rules: an honest
-//! `User-Agent`, at most four decimals, a cached copy until it expires, `If-Modified-Since` after
-//! that, and a stop when MET says so.
+//! MET Norway's weather forecasts and nowcasts for Laravel for Rust, fetched by MET's rules: an
+//! honest `User-Agent`, at most four decimals, a cached copy until it expires, `If-Modified-Since`
+//! after that, and a stop when MET says so.
 //!
 //! An application adds [`YrServiceProvider`] and takes a [`MetClient`] where it needs a forecast.
 //! Before it does, a person has to read and accept MET's terms of service:
@@ -8,7 +8,8 @@
 //!
 //! A [`Forecast`] is a list of [`Step`]s, summed up into [`Day`]s by [`Forecast::days`]. [`Sun`]
 //! gives sunrise and sunset, a [`Symbol`] has an icon, and [`credit`] holds the words MET asks to
-//! be shown with its data.
+//! be shown with its data. A [`Nowcast`] is what the weather radar expects in the next two hours:
+//! the rain at every fifth minute, or that the radar does not see the place ([`Radar`]).
 //!
 //! This is an unofficial package, not made or endorsed by MET Norway, NRK or Yr.
 
@@ -21,6 +22,7 @@ mod error;
 mod forecast;
 mod identification;
 mod met;
+mod nowcast;
 mod sun;
 mod symbol;
 
@@ -32,7 +34,8 @@ pub use crate::config::YrConfig;
 pub use crate::days::Day;
 pub use crate::error::{Error, IdentificationError};
 pub use crate::forecast::{Forecast, Period, Step};
-pub use crate::met::{Answer, MetClient, Place};
+pub use crate::met::{Answer, MetClient, NowcastAnswer, Place};
+pub use crate::nowcast::{Nowcast, NowcastStep, Radar};
 pub use crate::sun::Sun;
 pub use crate::symbol::{Light, Symbol};
 
