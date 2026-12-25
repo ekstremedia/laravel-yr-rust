@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `MetClient::alerts`: the weather warnings MET's MetAlerts 2.0 has out now (`current.json`), in
+  Norwegian or English, each with its event, level, times, area, shape and texts, on land and at sea.
+  A list is current for at least 10 minutes and used for at most 3 hours past that. What is not known
+  is kept as `Unknown`, and an answer that cannot be read whole is an error, never an empty list.
+- The pause after a `403` or `429` and the limit on requests cover the warnings too.
+- Nothing changes for forecasts and nowcasts, also not the copies already in the cache.
+
 ## 0.2.0 - 2026-12-25
 
 - `MetClient::nowcast`: the rain and snow MET's Nowcast 2.0 expects in the next two hours, with the
