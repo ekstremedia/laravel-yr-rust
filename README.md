@@ -51,7 +51,7 @@ It is not on crates.io. In `Cargo.toml`:
 
 ```toml
 [dependencies]
-laravel-yr = { git = "https://github.com/ekstremedia/laravel-yr-rust", tag = "v0.2.0" }
+laravel-yr = { git = "https://github.com/ekstremedia/laravel-yr-rust", tag = "v0.3.0" }
 ```
 
 Add the provider:

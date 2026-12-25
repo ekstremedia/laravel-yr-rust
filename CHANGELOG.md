@@ -3,7 +3,7 @@
 The answer structs, and what they hold, have public fields that an application may name in full, so a
 new field on one is a minor-version change.
 
-## Unreleased
+## 0.3.0 - 2026-12-25
 
 - `MetClient::alerts`: the weather warnings MET's MetAlerts 2.0 has out now (`current.json`), in
   Norwegian or English, each with its event, level, times, area, shape and texts, on land and at sea.
