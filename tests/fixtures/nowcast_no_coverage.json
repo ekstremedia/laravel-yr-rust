@@ -1,0 +1,37 @@
+{
+  "type": "Feature",
+  "geometry": { "type": "Point", "coordinates": [7.2059, 62.1008, 6] },
+  "properties": {
+    "meta": {
+      "updated_at": "2026-03-10T11:58:40Z",
+      "units": {
+        "air_temperature": "celsius",
+        "precipitation_amount": "mm",
+        "precipitation_rate": "mm/h",
+        "wind_speed": "m/s"
+      },
+      "radar_coverage": "no coverage"
+    },
+    "timeseries": [
+      {
+        "time": "2026-03-10T12:00:00Z",
+        "data": {
+          "instant": {
+            "details": {
+              "air_temperature": 0.6,
+              "apparent_air_temperature": -2.3,
+              "relative_humidity": 90.0,
+              "wind_from_direction": 320.0,
+              "wind_speed": 3.1,
+              "wind_speed_of_gust": 7.4
+            }
+          },
+          "next_1_hours": {
+            "summary": { "symbol_code": "sleet" },
+            "details": { "precipitation_amount": 0.8 }
+          }
+        }
+      }
+    ]
+  }
+}

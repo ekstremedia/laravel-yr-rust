@@ -1,10 +1,13 @@
-//! The one place that talks to MET Norway's Locationforecast, and the cache that keeps it from
-//! talking more than it may. It knows no routes: an application decides who may ask for what.
+//! The one place that talks to MET Norway, and the cache that keeps it from talking more than it
+//! may. It knows no routes: an application decides who may ask for what.
 //!
-//! The rules are MET's (<https://api.met.no/doc/TermsOfService>): no request before a forecast
+//! The rules are MET's (<https://api.met.no/doc/TermsOfService>): no request before an answer
 //! expires, `If-Modified-Since` after that, gzip, few decimals, and a pause when told to slow
 //! down. All state is in the application's cache. The rules therefore hold only with a store that
 //! keeps what is put in it and is shared by every process.
+//!
+//! What differs between MET's APIs is what a [`Product`] says of itself. The rest, the pause and
+//! the rate limit among it, is one and the same for them all.
 
 use std::io::Read;
 
@@ -15,6 +18,7 @@ use laravel::rate_limit::{self, Limit};
 use laravel::task;
 use laravel::time::fmt::rfc2822::DateTimeParser;
 use laravel::time::{SignedDuration, Timestamp, ToSpan};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -22,25 +26,79 @@ use crate::config::YrConfig;
 use crate::error::Error;
 use crate::forecast::Forecast;
 use crate::identification::UserAgent;
+use crate::nowcast::Nowcast;
 
-/// `complete` rather than `compact`, which lacks gusts and the chance of rain.
-const URL: &str = "https://api.met.no/weatherapi/locationforecast/2.0/complete";
+/// One of the things MET answers for a place: where it is asked for, how long its answer holds and
+/// how it is read.
+trait Product: Serialize + DeserializeOwned + Send + Sync + 'static {
+    /// Its name in the cache keys and the log.
+    const NAME: &'static str;
+    /// MET's name for the API.
+    const API: &'static str;
+    /// Where it is asked for.
+    const URL: &'static str;
+    /// An answer counts as current for at least this long, whatever `Expires` says.
+    const MIN_FRESH: SignedDuration;
+    /// How long after it expired a copy is still worth showing while MET cannot be asked.
+    const USABLE_PAST_EXPIRY: SignedDuration;
+
+    /// What the body of a `200` or `203` says.
+    fn read(body: &[u8]) -> Result<Self, Error>;
+
+    /// What a `422` for a place outside the area amounts to, and for how long, when the product
+    /// covers only some of the world. Otherwise, and for any other `422`, it is a refusal.
+    fn outside_area() -> Option<(Self, SignedDuration)> {
+        None
+    }
+}
+
+impl Product for Forecast {
+    const NAME: &'static str = "forecast";
+    const API: &'static str = "Locationforecast";
+    /// `complete` rather than `compact`, which lacks gusts and the chance of rain.
+    const URL: &'static str = "https://api.met.no/weatherapi/locationforecast/2.0/complete";
+    /// MET asks for at most one request every 30 minutes for a place in the Nordics. Elsewhere it
+    /// is every 3 hours, which its `Expires` header says itself.
+    const MIN_FRESH: SignedDuration = SignedDuration::from_mins(30);
+    const USABLE_PAST_EXPIRY: SignedDuration = SignedDuration::from_hours(6);
+
+    fn read(body: &[u8]) -> Result<Self, Error> {
+        Self::read(body)
+    }
+}
+
+impl Product for Nowcast {
+    const NAME: &'static str = "nowcast";
+    const API: &'static str = "Nowcast";
+    const URL: &'static str = "https://api.met.no/weatherapi/nowcast/2.0/complete";
+    /// MET makes a new one every 5 minutes, and its `Expires` is a few minutes ahead, or already
+    /// past when the answer comes from MET's own cache.
+    const MIN_FRESH: SignedDuration = SignedDuration::from_mins(1);
+    /// Rain moves: an old nowcast is soon wrong, and none is better.
+    const USABLE_PAST_EXPIRY: SignedDuration = SignedDuration::from_mins(10);
+
+    fn read(body: &[u8]) -> Result<Self, Error> {
+        Self::read(body)
+    }
+
+    /// MET covers the Nordics only and says so with a `422`. That is kept for an hour, although its
+    /// `Expires` is now: the area does not move, so there is no reason to ask again.
+    fn outside_area() -> Option<(Self, SignedDuration)> {
+        Some((Self::outside_area(), SignedDuration::from_hours(1)))
+    }
+}
+
 /// How long one request may take.
 const TIMEOUT: SignedDuration = SignedDuration::from_secs(10);
 /// A caller with no older copy waits this long for another's request: a little past its timeout.
 const WAIT: SignedDuration = SignedDuration::from_secs(12);
 /// A place's lock outlives the request it guards, and frees itself if its holder dies.
 const LOCK: SignedDuration = SignedDuration::from_secs(30);
-/// MET asks for at most one request every 30 minutes for a place in the Nordics. Elsewhere it is
-/// every 3 hours, which its `Expires` header says itself.
-const MIN_FRESH: SignedDuration = SignedDuration::from_mins(30);
 /// An `Expires` further ahead than this is not believed. MET's are hours ahead at most.
 const LONGEST_FRESH: SignedDuration = SignedDuration::from_hours(48);
 /// The least a copy is kept, to be revalidated with `If-Modified-Since`. One that expires late is
-/// kept longer: until it is no longer [usable](USABLE_PAST_EXPIRY).
+/// kept longer: until it is no longer [usable](Product::USABLE_PAST_EXPIRY).
 const KEEP: SignedDuration = SignedDuration::from_hours(24);
-/// How long after it expired a copy is still worth showing while MET cannot be asked.
-const USABLE_PAST_EXPIRY: SignedDuration = SignedDuration::from_hours(6);
 /// The pause after a `403`, and after a `429` that does not say how long.
 const PAUSE: SignedDuration = SignedDuration::from_mins(5);
 /// The shortest pause after a `429`, whatever it says.
@@ -53,14 +111,14 @@ const HOLD: SignedDuration = SignedDuration::from_mins(1);
 /// Requests allowed at once, and again every second. It keeps any second under 10 requests, half
 /// of MET's limit for an application.
 const PER_SECOND: u32 = 5;
-/// Far above a `complete` answer (some hundred kilobytes): only a broken or hostile one is larger.
+/// Far above any answer (some hundred kilobytes at most): only a broken or hostile one is larger.
 const LARGEST_BODY: u64 = 4 * 1024 * 1024;
 /// Set while no place may be asked for, to when that ends.
 const PAUSED: &str = "yr:paused";
 /// Held while [`PAUSED`] is changed.
 const PAUSING: &str = "yr:paused:lock";
 
-/// A place to forecast for, already rounded as MET wants it: four decimals (about 10 metres) and
+/// A place to ask about, already rounded as MET wants it: four decimals (about 10 metres) and
 /// whole metres of altitude.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Place {
@@ -109,10 +167,10 @@ impl Place {
         self.altitude
     }
 
-    fn cache_key(&self) -> String {
+    fn cache_key<P: Product>(&self) -> String {
         let altitude = self.altitude.map(|metres| metres.to_string()).unwrap_or_default();
 
-        format!("yr:forecast:{}:{}:{altitude}", self.latitude, self.longitude)
+        format!("yr:{}:{}:{}:{altitude}", P::NAME, self.latitude, self.longitude)
     }
 
     fn query(&self) -> serde_json::Value {
@@ -153,17 +211,41 @@ pub struct Answer {
     pub stale: bool,
 }
 
+/// A nowcast and how old it is.
+#[derive(Debug, Clone)]
+pub struct NowcastAnswer {
+    /// The nowcast itself.
+    pub nowcast: Nowcast,
+    /// When MET last sent it, or confirmed that it had not changed.
+    pub fetched_at: Timestamp,
+    /// Until when it is current. In a stale answer this has passed.
+    pub expires: Timestamp,
+    /// The answer has expired, and is up to 10 minutes past that: MET could not be asked, or
+    /// another caller is asking right now and this one did not wait.
+    pub stale: bool,
+}
+
+/// An answer of either kind, before it is named.
+struct Fetched<P> {
+    product: P,
+    fetched_at: Timestamp,
+    expires: Timestamp,
+    stale: bool,
+}
+
 /// The copy in the cache.
 #[derive(Debug, Serialize, Deserialize)]
-struct Kept {
-    forecast: Forecast,
+struct Kept<P> {
+    /// Under the name the forecasts have been kept with since before there was a second product.
+    #[serde(rename = "forecast")]
+    product: P,
     fetched_at: Timestamp,
     expires: Timestamp,
     /// MET's header as it was sent, to be sent back unchanged.
     last_modified: Option<String>,
 }
 
-impl Kept {
+impl<P: Product> Kept<P> {
     async fn load(key: &str) -> Result<Option<Self>, Error> {
         let stored: Option<serde_json::Value> = cache::get(key).await?;
 
@@ -174,20 +256,20 @@ impl Kept {
     /// The copy a `200` or `203` gives.
     fn from_response(response: &Response, now: Timestamp) -> Result<Self, Error> {
         Ok(Self {
-            forecast: Forecast::read(&unpacked(response)?)?,
+            product: P::read(&unpacked(response)?)?,
             fetched_at: now,
-            expires: expiry(response, now),
+            expires: expiry(response, now, P::MIN_FRESH),
             last_modified: response.header("last-modified").map(str::to_owned),
         })
     }
 
-    /// The copy after a `304`: the same forecast, current again.
+    /// The copy after a `304`: the same answer, current again.
     fn renewed(self, response: &Response, now: Timestamp) -> Self {
         let last_modified = response.header("last-modified").map(str::to_owned);
 
         Self {
             fetched_at: now,
-            expires: expiry(response, now),
+            expires: expiry(response, now, P::MIN_FRESH),
             last_modified: last_modified.or(self.last_modified),
             ..self
         }
@@ -198,20 +280,20 @@ impl Kept {
     }
 
     fn is_usable(&self, now: Timestamp) -> bool {
-        now < self.expires + USABLE_PAST_EXPIRY
+        now < self.expires + P::USABLE_PAST_EXPIRY
     }
 
-    fn answer(self, now: Timestamp) -> Answer {
-        Answer {
+    fn answer(self, now: Timestamp) -> Fetched<P> {
+        Fetched {
             stale: !self.is_fresh(now),
-            forecast: self.forecast,
+            product: self.product,
             fetched_at: self.fetched_at,
             expires: self.expires,
         }
     }
 }
 
-/// Fetches forecasts from MET. The provider registers one: take it in a handler as
+/// Fetches forecasts and nowcasts from MET. The provider registers one: take it in a handler as
 /// `Inject<MetClient>`.
 #[derive(Debug, Clone)]
 pub struct MetClient {
@@ -257,10 +339,48 @@ impl MetClient {
     ///
     /// Panics outside an application context, as the cache and the HTTP client do.
     pub async fn forecast(&self, place: Place) -> Result<Answer, Error> {
+        let fetched = self.fetch::<Forecast>(place).await?;
+
+        Ok(Answer {
+            forecast: fetched.product,
+            fetched_at: fetched.fetched_at,
+            expires: fetched.expires,
+            stale: fetched.stale,
+        })
+    }
+
+    /// The rain and snow expected at a place in the next two hours, from MET's Nowcast. It is
+    /// fetched as [`forecast`](Self::forecast) is, with the same pauses and the same limit on all
+    /// requests together, but it is current for a few minutes only (at least one), and a stale
+    /// answer is at most 10 minutes past that.
+    ///
+    /// A place outside the Nowcast's area, the Nordics, is answered as
+    /// [`Radar::NoCoverage`](crate::Radar::NoCoverage) and not asked for again for an hour.
+    ///
+    /// # Errors
+    ///
+    /// As [`forecast`](Self::forecast).
+    ///
+    /// # Panics
+    ///
+    /// Panics outside an application context, as the cache and the HTTP client do.
+    pub async fn nowcast(&self, place: Place) -> Result<NowcastAnswer, Error> {
+        let fetched = self.fetch::<Nowcast>(place).await?;
+
+        Ok(NowcastAnswer {
+            nowcast: fetched.product,
+            fetched_at: fetched.fetched_at,
+            expires: fetched.expires,
+            stale: fetched.stale,
+        })
+    }
+
+    /// One product for one place: from the cache, or else from MET.
+    async fn fetch<P: Product>(&self, place: Place) -> Result<Fetched<P>, Error> {
         let user_agent = self.user_agent.clone().ok_or(Error::Disabled)?;
-        let key = place.cache_key();
+        let key = place.cache_key::<P>();
         let now = now();
-        let kept = match Kept::load(&key).await? {
+        let kept = match Kept::<P>::load(&key).await? {
             Some(kept) if kept.is_fresh(now) => return Ok(kept.answer(now)),
             kept => kept,
         };
@@ -279,7 +399,12 @@ impl MetClient {
 
 /// Bring a place's copy up to date, one caller at a time. `old` is the copy that will do while
 /// another is at it.
-async fn update(user_agent: &UserAgent, place: Place, key: &str, old: Option<Kept>) -> Result<Answer, Error> {
+async fn update<P: Product>(
+    user_agent: &UserAgent,
+    place: Place,
+    key: &str,
+    old: Option<Kept<P>>,
+) -> Result<Fetched<P>, Error> {
     let lock = cache::lock(&format!("{key}:lock"), LOCK)?;
     let refresh = || async { Ok(refresh(user_agent, place, key).await) };
 
@@ -294,10 +419,10 @@ async fn update(user_agent: &UserAgent, place: Place, key: &str, old: Option<Kep
 }
 
 /// Ask MET for a place and record what it says. The caller holds the place's lock.
-async fn refresh(user_agent: &UserAgent, place: Place, key: &str) -> Result<Answer, Error> {
+async fn refresh<P: Product>(user_agent: &UserAgent, place: Place, key: &str) -> Result<Fetched<P>, Error> {
     // Whoever held the lock before may have just stored a fresh copy.
     let started = now();
-    let kept = match Kept::load(key).await? {
+    let kept = match Kept::<P>::load(key).await? {
         Some(kept) if kept.is_fresh(started) => return Ok(kept.answer(started)),
         kept => kept,
     };
@@ -319,24 +444,29 @@ async fn refresh(user_agent: &UserAgent, place: Place, key: &str) -> Result<Answ
     }
 }
 
-async fn store(key: &str, kept: Kept) -> Result<Answer, Error> {
+async fn store<P: Product>(key: &str, kept: Kept<P>) -> Result<Fetched<P>, Error> {
     // Not dropped while MET forbids asking again, nor while it is still worth showing.
-    let usable = (kept.expires + USABLE_PAST_EXPIRY).duration_since(now());
+    let usable = (kept.expires + P::USABLE_PAST_EXPIRY).duration_since(now());
     cache::put(key, &kept, KEEP.max(usable)).await?;
 
     Ok(kept.answer(now()))
 }
 
 /// What MET had to say.
-enum Asked {
-    /// A forecast.
-    Sent(Kept),
+enum Asked<P> {
+    /// An answer to keep.
+    Sent(Kept<P>),
     /// `304`: the copy we have is still the latest.
     Unchanged(Response),
 }
 
 /// Send one request, if one may be sent, and hold the place for a while if it fails.
-async fn ask(user_agent: &UserAgent, place: Place, key: &str, kept: Option<&Kept>) -> Result<Asked, Error> {
+async fn ask<P: Product>(
+    user_agent: &UserAgent,
+    place: Place,
+    key: &str,
+    kept: Option<&Kept<P>>,
+) -> Result<Asked<P>, Error> {
     let hold = format!("{key}:hold");
     may_ask(&hold).await?;
 
@@ -346,7 +476,7 @@ async fn ask(user_agent: &UserAgent, place: Place, key: &str, kept: Option<&Kept
     if let Err(error) = &asked
         && !cache::has(PAUSED).await?
     {
-        tracing::warn!(%error, "No forecast from MET");
+        tracing::warn!(%error, "No {} from MET", P::NAME);
         cache::put(&hold, true, HOLD).await?;
     }
 
@@ -370,8 +500,8 @@ async fn may_ask(hold: &str) -> Result<(), Error> {
 }
 
 /// One request and what its status means.
-async fn exchange(user_agent: &UserAgent, place: Place, kept: Option<&Kept>) -> Result<Asked, Error> {
-    let mut request = client::get(URL)
+async fn exchange<P: Product>(user_agent: &UserAgent, place: Place, kept: Option<&Kept<P>>) -> Result<Asked<P>, Error> {
+    let mut request = client::get(P::URL)
         .query(place.query())
         .user_agent(user_agent.as_str())
         // The framework's client does not unpack, so asking and unpacking are both ours.
@@ -386,9 +516,22 @@ async fn exchange(user_agent: &UserAgent, place: Place, kept: Option<&Kept>) -> 
 
     match status.as_u16() {
         200 => {}
-        203 => tracing::warn!("MET answered 203: this version of Locationforecast is deprecated"),
+        203 => tracing::warn!("MET answered 203: this version of {} is deprecated", P::API),
         // Without a copy to renew, a 304 is a refusal like any other.
         304 if kept.is_some() => return Ok(Asked::Unchanged(response)),
+        // Only a `422` that says so is about the area. Any other, such as one about what was asked,
+        // tells nothing about the place.
+        422 if says_outside_area(&response) => {
+            let (product, fresh) = P::outside_area().ok_or(Error::Refused(status))?;
+            let now = now();
+
+            return Ok(Asked::Sent(Kept {
+                product,
+                fetched_at: now,
+                expires: now + fresh,
+                last_modified: None,
+            }));
+        }
         429 => {
             tracing::warn!("MET answered 429: too many requests");
             pause(retry_after(&response, now())).await?;
@@ -405,6 +548,14 @@ async fn exchange(user_agent: &UserAgent, place: Place, kept: Option<&Kept>) -> 
     }
 
     Ok(Asked::Sent(Kept::from_response(&response, now())?))
+}
+
+/// Whether MET refuses a place for being outside the area it covers, which it says in
+/// `X-ErrorClass`.
+fn says_outside_area(response: &Response) -> bool {
+    response
+        .header("x-errorclass")
+        .is_some_and(|class| class.eq_ignore_ascii_case("Outsidegeographicarea"))
 }
 
 /// Stop all requests, for every place and process, for `length`. A pause already on that ends later
@@ -464,10 +615,10 @@ fn unpacked(response: &Response) -> Result<Vec<u8>, Error> {
     Ok(plain)
 }
 
-/// When an answer stops being current: MET's `Expires`, but never sooner than [`MIN_FRESH`] nor
-/// later than [`LONGEST_FRESH`].
-fn expiry(response: &Response, now: Timestamp) -> Timestamp {
-    let soonest = now + MIN_FRESH;
+/// When an answer stops being current: MET's `Expires`, but never sooner than the product's
+/// `min_fresh` from now nor later than [`LONGEST_FRESH`].
+fn expiry(response: &Response, now: Timestamp, min_fresh: SignedDuration) -> Timestamp {
+    let soonest = now + min_fresh;
 
     response
         .header("expires")

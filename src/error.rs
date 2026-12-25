@@ -1,10 +1,11 @@
-//! Why there is no forecast. Each error carries the status a handler answers with.
+//! Why there is no forecast or nowcast. Each error carries the status a handler answers with.
 
 use laravel::errors::Status;
 use laravel::http::StatusCode;
 use laravel::http::client;
 
-/// Why [`MetClient::forecast`](crate::MetClient::forecast) has no answer.
+/// Why [`MetClient::forecast`](crate::MetClient::forecast) or
+/// [`nowcast`](crate::MetClient::nowcast) has no answer.
 #[derive(Debug, thiserror::Error, Status)]
 #[non_exhaustive]
 pub enum Error {
@@ -33,7 +34,7 @@ pub enum Error {
     #[status(503)]
     Request(#[from] client::Error),
 
-    /// MET answered with a status that carries no forecast.
+    /// MET answered with a status that carries no answer.
     #[error("MET answered {0}")]
     #[status(503)]
     Refused(StatusCode),

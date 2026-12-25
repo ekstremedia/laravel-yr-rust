@@ -1,8 +1,9 @@
 //! The forecast as this package keeps and hands out: the parts of MET's Locationforecast an
 //! application shows, typed. It is also what goes in the cache, which keeps the copy small.
 //!
-//! The only code that reads MET's format is here. What MET leaves out is `None`, never zero: the
-//! forecast thins out the further it reaches, and no gusts is not the same as no wind.
+//! The only code that reads the format of MET's Locationforecast is here. What MET leaves out is
+//! `None`, never zero: the forecast thins out the further it reaches, and no gusts is not the same
+//! as no wind.
 
 use std::ops::Range;
 
@@ -17,7 +18,7 @@ use crate::symbol::Symbol;
 const MOST_STEPS: usize = 500;
 const LONGEST_SPAN: SignedDuration = SignedDuration::from_hours(30 * 24);
 /// 1 January 2000 to 1 January 2100.
-const YEARS: Range<Timestamp> = Timestamp::constant(946_684_800, 0)..Timestamp::constant(4_102_444_800, 0);
+pub(crate) const YEARS: Range<Timestamp> = Timestamp::constant(946_684_800, 0)..Timestamp::constant(4_102_444_800, 0);
 
 /// MET's forecast for a place. [`days`](Self::days) sums it up by date.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
