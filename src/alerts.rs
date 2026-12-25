@@ -227,7 +227,7 @@ codes! {
     /// level: show such a warning.
     Level {
         /// The danger is over, or the warning was a mistake. See [`Alert::is_lifted`]. Only when
-        /// MET says green wherever it gives a colour.
+        /// MET says green wherever it gives a colour, and no other level's number beside it.
         Green = "green",
         /// Be aware.
         Yellow = "yellow",
@@ -446,10 +446,19 @@ impl Properties {
             value @ Value::String(_) => string(value)?.to_owned(),
             other => other.to_string(),
         };
-        // `awareness_level` has the colour between semicolons; `riskMatrixColor` is the colour.
-        let colour = text.split(';').nth(1).unwrap_or(&text);
+        // `awareness_level` is number, colour and severity; `riskMatrixColor` is the colour alone.
+        let mut parts = text.split(';').map(str::trim);
+        let (number, colour) = match (parts.next(), parts.next()) {
+            (Some(number), Some(colour)) => (number, colour),
+            (colour, _) => ("", colour.unwrap_or_default()),
+        };
+        let level = Level::from(colour.to_ascii_lowercase());
+        // Green with another level's number is at odds with itself, and takes nothing down.
+        if level == Level::Green && !matches!(number, "" | "1") {
+            return Some(Level::Unknown(text));
+        }
 
-        Some(Level::from(colour.trim().to_ascii_lowercase()))
+        Some(level)
     }
 
     /// A height, which MET has sent both as a number and as text.
@@ -523,13 +532,17 @@ fn polygon(rings: &Value) -> Option<Polygon> {
     each(rings, ring)
 }
 
-/// A closed ring of three corners at least. Less is no area.
+/// A closed ring around an area: its points are not all on one line.
 fn ring(points: &Value) -> Option<Vec<[f64; 2]>> {
     let points = each(points, position)?;
     let first = points.first()?;
-    let mut others = points.iter().filter(|point| *point != first);
-    let second = others.next()?;
-    let an_area = points.last() == Some(first) && others.any(|point| point != second);
+    // From the first point, in whole ten-millionths of a degree (about a centimetre), so that
+    // being on a line is exact.
+    let mut offsets = points
+        .iter()
+        .map(|point| [0, 1].map(|axis| ((point[axis] - first[axis]) * 1e7).round() as i128));
+    let along = offsets.find(|offset| *offset != [0, 0])?;
+    let an_area = points.last() == Some(first) && offsets.any(|[x, y]| along[0] * y != along[1] * x);
 
     an_area.then_some(points)
 }

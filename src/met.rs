@@ -418,11 +418,12 @@ impl MetClient {
     /// Every warning MET has out now, at sea and on land, with the texts in one language. It is one
     /// request for the whole country, whoever asks and wherever they are. It is fetched as
     /// [`forecast`](Self::forecast) is, with the same pauses and the same limit on all requests
-    /// together, and is current for at least 10 minutes. A stale answer is at most 3 hours past
-    /// that. Each language is a copy of its own, so the two may for a while hold different lists.
+    /// together, and is current for at least 10 minutes and at most 3 hours, whatever `Expires`
+    /// says. A stale answer is at most 3 hours past that. Each language is a copy of its own, so
+    /// the two may for a while hold different lists.
     ///
-    /// An error never stands for "no warnings": that is an answer with an empty
-    /// [`list`](Alerts::list).
+    /// An error never stands for "no warnings", and neither does an old answer: only one that is
+    /// not [`stale`](AlertsAnswer::stale) and has an empty [`list`](Alerts::list) says that.
     ///
     /// # Errors
     ///

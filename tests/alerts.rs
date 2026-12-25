@@ -327,6 +327,14 @@ async fn green_lifts_only_when_every_colour_given_says_green() {
         (Value::Null, json!("Green"), Level::Green),
         // An empty field is no field, as everywhere.
         (json!(green), json!(" "), Level::Green),
+        // Green beside another level's number is at odds with itself.
+        (json!("3; green; Severe"), Value::Null, unknown("3; green; Severe")),
+        (
+            json!("2; green; Moderate"),
+            json!("Green"),
+            unknown("2; green; Moderate"),
+        ),
+        (json!("3; green; Severe"), json!("Orange"), Level::Orange),
         // A warning colour that can be read holds beside one that cannot.
         (json!("3"), json!("Yellow"), Level::Yellow),
         (json!("2; yellow; Moderate"), json!("3"), Level::Yellow),
@@ -422,7 +430,10 @@ async fn a_shape_that_cannot_be_read_in_full_is_none_and_never_a_part() {
         json!({ "type": "Polygon", "coordinates": [[[10.0, 60.0], [11.0, 60.0], [11.0, 60.0], [10.0, 60.0]]] }),
         // A hole that is not closed, and a second area that is not.
         json!({ "type": "Polygon", "coordinates": [ring, [[10.1, 60.1], [10.2, 60.1], [10.2, 60.2], [10.1, 60.2]]] }),
-        json!({ "type": "MultiPolygon", "coordinates": [[ring], [open]] }),
+        json!({ "type": "MultiPolygon", "coordinates": [[ring], [[[10.0, 60.0], [11.0, 60.0], [11.0, 61.0], [10.0, 61.0]]]] }),
+        // Every point on one line: along a parallel, and aslant in decimals that no float holds.
+        json!({ "type": "Polygon", "coordinates": [[[10.0, 60.0], [11.0, 60.0], [12.0, 60.0], [10.0, 60.0]]] }),
+        json!({ "type": "Polygon", "coordinates": [[[10.1, 60.1], [10.2, 60.2], [10.3, 60.3], [10.7, 60.7], [10.1, 60.1]]] }),
     ];
 
     for geometry in cases {
@@ -435,6 +446,19 @@ async fn a_shape_that_cannot_be_read_in_full_is_none_and_never_a_part() {
         })
         .await;
     }
+
+    // A sliver is still an area: one step of MET's four decimals off the line.
+    let app = create();
+    app.scope(async || {
+        let sliver = json!([[[10.1, 60.1], [10.2, 60.2], [10.3, 60.3001], [10.1, 60.1]]]);
+        let warning = changed(&app, |warning| {
+            warning["geometry"] = json!({ "type": "Polygon", "coordinates": sliver });
+        })
+        .await;
+
+        assert!(warning.shape.is_some());
+    })
+    .await;
 
     // A height after longitude and latitude is GeoJSON too.
     let app = create();
