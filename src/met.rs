@@ -28,8 +28,8 @@ use crate::forecast::Forecast;
 use crate::identification::UserAgent;
 use crate::nowcast::Nowcast;
 
-/// One of the things MET answers for a place: where it is asked for, how long its answer holds and
-/// how it is read.
+/// One of the things MET answers: where it is asked for, how long its answer holds and how it is
+/// read.
 trait Product: Serialize + DeserializeOwned + Send + Sync + 'static {
     /// Its name in the cache keys and the log.
     const NAME: &'static str;
@@ -92,7 +92,7 @@ impl Product for Nowcast {
 const TIMEOUT: SignedDuration = SignedDuration::from_secs(10);
 /// A caller with no older copy waits this long for another's request: a little past its timeout.
 const WAIT: SignedDuration = SignedDuration::from_secs(12);
-/// A place's lock outlives the request it guards, and frees itself if its holder dies.
+/// A request's lock outlives the request it guards, and frees itself if its holder dies.
 const LOCK: SignedDuration = SignedDuration::from_secs(30);
 /// An `Expires` further ahead than this is not believed. MET's are hours ahead at most.
 const LONGEST_FRESH: SignedDuration = SignedDuration::from_hours(48);
@@ -105,15 +105,15 @@ const PAUSE: SignedDuration = SignedDuration::from_mins(5);
 const SHORTEST_PAUSE: SignedDuration = SignedDuration::from_mins(1);
 /// A `Retry-After` beyond this is not believed.
 const LONGEST_PAUSE: SignedDuration = SignedDuration::from_hours(24);
-/// How long a place is left alone after a failed request, so that the callers who waited for it,
-/// and every reload after them, do not repeat it one by one.
+/// How long what was asked for is left alone after a failed request, so that the callers who waited
+/// for it, and every reload after them, do not repeat it one by one.
 const HOLD: SignedDuration = SignedDuration::from_mins(1);
 /// Requests allowed at once, and again every second. It keeps any second under 10 requests, half
 /// of MET's limit for an application.
 const PER_SECOND: u32 = 5;
 /// Far above any answer (some hundred kilobytes at most): only a broken or hostile one is larger.
 const LARGEST_BODY: u64 = 4 * 1024 * 1024;
-/// Set while no place may be asked for, to when that ends.
+/// Set while nothing may be asked for, to when that ends.
 const PAUSED: &str = "yr:paused";
 /// Held while [`PAUSED`] is changed.
 const PAUSING: &str = "yr:paused:lock";
@@ -167,13 +167,8 @@ impl Place {
         self.altitude
     }
 
-    fn cache_key<P: Product>(&self) -> String {
+    fn target<P: Product>(&self) -> Target {
         let altitude = self.altitude.map(|metres| metres.to_string()).unwrap_or_default();
-
-        format!("yr:{}:{}:{}:{altitude}", P::NAME, self.latitude, self.longitude)
-    }
-
-    fn query(&self) -> serde_json::Value {
         let mut query = json!({
             "lat": format!("{:.4}", self.latitude()),
             "lon": format!("{:.4}", self.longitude()),
@@ -182,8 +177,18 @@ impl Place {
             query["altitude"] = metres.into();
         }
 
-        query
+        Target {
+            key: format!("yr:{}:{}:{}:{altitude}", P::NAME, self.latitude, self.longitude),
+            query,
+        }
     }
+}
+
+/// One thing to ask a product for: where its copy is kept, and the query that asks MET for it.
+#[derive(Debug, Clone)]
+struct Target {
+    key: String,
+    query: serde_json::Value,
 }
 
 /// `value` in units of `1 / scale`, if it is within `range`.
@@ -339,7 +344,7 @@ impl MetClient {
     ///
     /// Panics outside an application context, as the cache and the HTTP client do.
     pub async fn forecast(&self, place: Place) -> Result<Answer, Error> {
-        let fetched = self.fetch::<Forecast>(place).await?;
+        let fetched = self.fetch::<Forecast>(place.target::<Forecast>()).await?;
 
         Ok(Answer {
             forecast: fetched.product,
@@ -365,7 +370,7 @@ impl MetClient {
     ///
     /// Panics outside an application context, as the cache and the HTTP client do.
     pub async fn nowcast(&self, place: Place) -> Result<NowcastAnswer, Error> {
-        let fetched = self.fetch::<Nowcast>(place).await?;
+        let fetched = self.fetch::<Nowcast>(place.target::<Nowcast>()).await?;
 
         Ok(NowcastAnswer {
             nowcast: fetched.product,
@@ -375,18 +380,17 @@ impl MetClient {
         })
     }
 
-    /// One product for one place: from the cache, or else from MET.
-    async fn fetch<P: Product>(&self, place: Place) -> Result<Fetched<P>, Error> {
+    /// One product for one target: from the cache, or else from MET.
+    async fn fetch<P: Product>(&self, target: Target) -> Result<Fetched<P>, Error> {
         let user_agent = self.user_agent.clone().ok_or(Error::Disabled)?;
-        let key = place.cache_key::<P>();
         let now = now();
-        let kept = match Kept::<P>::load(&key).await? {
+        let kept = match Kept::<P>::load(&target.key).await? {
             Some(kept) if kept.is_fresh(now) => return Ok(kept.answer(now)),
             kept => kept,
         };
 
         let old = kept.filter(|kept| kept.is_usable(now));
-        let update = task::spawn(async move { update(&user_agent, place, &key, old).await });
+        let update = task::spawn(async move { update(&user_agent, &target, old).await });
 
         match update.await {
             Ok(answer) => answer,
@@ -397,16 +401,15 @@ impl MetClient {
     }
 }
 
-/// Bring a place's copy up to date, one caller at a time. `old` is the copy that will do while
-/// another is at it.
+/// Bring a copy up to date, one caller at a time. `old` is the copy that will do while another is
+/// at it.
 async fn update<P: Product>(
     user_agent: &UserAgent,
-    place: Place,
-    key: &str,
+    target: &Target,
     old: Option<Kept<P>>,
 ) -> Result<Fetched<P>, Error> {
-    let lock = cache::lock(&format!("{key}:lock"), LOCK)?;
-    let refresh = || async { Ok(refresh(user_agent, place, key).await) };
+    let lock = cache::lock(&format!("{}:lock", target.key), LOCK)?;
+    let refresh = || async { Ok(refresh(user_agent, target).await) };
 
     match old {
         // Someone else is asking: the old copy now is better than the new one later.
@@ -418,8 +421,9 @@ async fn update<P: Product>(
     }
 }
 
-/// Ask MET for a place and record what it says. The caller holds the place's lock.
-async fn refresh<P: Product>(user_agent: &UserAgent, place: Place, key: &str) -> Result<Fetched<P>, Error> {
+/// Ask MET and record what it says. The caller holds the target's lock.
+async fn refresh<P: Product>(user_agent: &UserAgent, target: &Target) -> Result<Fetched<P>, Error> {
+    let key = &target.key;
     // Whoever held the lock before may have just stored a fresh copy.
     let started = now();
     let kept = match Kept::<P>::load(key).await? {
@@ -427,7 +431,7 @@ async fn refresh<P: Product>(user_agent: &UserAgent, place: Place, key: &str) ->
         kept => kept,
     };
 
-    match ask(user_agent, place, key, kept.as_ref()).await {
+    match ask(user_agent, target, kept.as_ref()).await {
         Ok(Asked::Sent(new)) => store(key, new).await,
         Ok(Asked::Unchanged(response)) => {
             let old = kept.ok_or(Error::Refused(response.status()))?;
@@ -460,19 +464,14 @@ enum Asked<P> {
     Unchanged(Response),
 }
 
-/// Send one request, if one may be sent, and hold the place for a while if it fails.
-async fn ask<P: Product>(
-    user_agent: &UserAgent,
-    place: Place,
-    key: &str,
-    kept: Option<&Kept<P>>,
-) -> Result<Asked<P>, Error> {
-    let hold = format!("{key}:hold");
+/// Send one request, if one may be sent, and hold the target for a while if it fails.
+async fn ask<P: Product>(user_agent: &UserAgent, target: &Target, kept: Option<&Kept<P>>) -> Result<Asked<P>, Error> {
+    let hold = format!("{}:hold", target.key);
     may_ask(&hold).await?;
 
-    let asked = exchange(user_agent, place, kept).await;
+    let asked = exchange(user_agent, target, kept).await;
 
-    // A pause covers every place already, and may be shorter than the hold.
+    // A pause covers everything already, and may be shorter than the hold.
     if let Err(error) = &asked
         && !cache::has(PAUSED).await?
     {
@@ -483,7 +482,7 @@ async fn ask<P: Product>(
     asked
 }
 
-/// Refuse to send during a pause, during a place's hold, or past the application's own rate.
+/// Refuse to send during a pause, during a hold, or past the application's own rate.
 async fn may_ask(hold: &str) -> Result<(), Error> {
     if cache::has(PAUSED).await? || cache::has(hold).await? {
         return Err(Error::NotNow);
@@ -500,9 +499,13 @@ async fn may_ask(hold: &str) -> Result<(), Error> {
 }
 
 /// One request and what its status means.
-async fn exchange<P: Product>(user_agent: &UserAgent, place: Place, kept: Option<&Kept<P>>) -> Result<Asked<P>, Error> {
+async fn exchange<P: Product>(
+    user_agent: &UserAgent,
+    target: &Target,
+    kept: Option<&Kept<P>>,
+) -> Result<Asked<P>, Error> {
     let mut request = client::get(P::URL)
-        .query(place.query())
+        .query(target.query.clone())
         .user_agent(user_agent.as_str())
         // The framework's client does not unpack, so asking and unpacking are both ours.
         .header("accept-encoding", "gzip")
@@ -558,8 +561,8 @@ fn says_outside_area(response: &Response) -> bool {
         .is_some_and(|class| class.eq_ignore_ascii_case("Outsidegeographicarea"))
 }
 
-/// Stop all requests, for every place and process, for `length`. A pause already on that ends later
-/// stands.
+/// Stop all requests, for everything and every process, for `length`. A pause already on that ends
+/// later stands.
 async fn pause(length: SignedDuration) -> Result<(), Error> {
     let until = now() + length;
     // Requests in flight together can be refused together: the lock lets the longest demand win.
