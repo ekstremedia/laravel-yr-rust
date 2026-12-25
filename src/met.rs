@@ -22,6 +22,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use crate::alerts::{Alerts, Language};
 use crate::config::YrConfig;
 use crate::error::Error;
 use crate::forecast::Forecast;
@@ -85,6 +86,22 @@ impl Product for Nowcast {
     /// `Expires` is now: the area does not move, so there is no reason to ask again.
     fn outside_area() -> Option<(Self, SignedDuration)> {
         Some((Self::outside_area(), SignedDuration::from_hours(1)))
+    }
+}
+
+impl Product for Alerts {
+    const NAME: &'static str = "alerts";
+    const API: &'static str = "MetAlerts";
+    /// Every warning MET has out now. `all.json` would add a month of old ones.
+    const URL: &'static str = "https://api.met.no/weatherapi/metalerts/2.0/current.json";
+    /// MET's `Expires` is a minute or two ahead, but its terms ask those who watch for warnings to
+    /// ask at most every 10 minutes.
+    const MIN_FRESH: SignedDuration = SignedDuration::from_mins(10);
+    /// A warning holds for hours, but a newer one is missing from an old list.
+    const USABLE_PAST_EXPIRY: SignedDuration = SignedDuration::from_hours(3);
+
+    fn read(body: &[u8]) -> Result<Self, Error> {
+        Self::read(body)
     }
 }
 
@@ -230,7 +247,22 @@ pub struct NowcastAnswer {
     pub stale: bool,
 }
 
-/// An answer of either kind, before it is named.
+/// MET's warnings in one language and how old they are.
+#[derive(Debug, Clone)]
+pub struct AlertsAnswer {
+    /// The warnings themselves.
+    pub alerts: Alerts,
+    /// When MET last sent them, or confirmed that they had not changed.
+    pub fetched_at: Timestamp,
+    /// Until when the list is current. In a stale answer this has passed.
+    pub expires: Timestamp,
+    /// The list has expired, and is up to 3 hours past that: MET could not be asked, or another
+    /// caller is asking right now and this one did not wait. Newer warnings may be missing: show
+    /// it with [`fetched_at`](Self::fetched_at).
+    pub stale: bool,
+}
+
+/// An answer of any kind, before it is named.
 struct Fetched<P> {
     product: P,
     fetched_at: Timestamp,
@@ -298,8 +330,8 @@ impl<P: Product> Kept<P> {
     }
 }
 
-/// Fetches forecasts and nowcasts from MET. The provider registers one: take it in a handler as
-/// `Inject<MetClient>`.
+/// Fetches forecasts, nowcasts and warnings from MET. The provider registers one: take it in a
+/// handler as `Inject<MetClient>`.
 #[derive(Debug, Clone)]
 pub struct MetClient {
     /// `None` when the package is switched off.
@@ -374,6 +406,37 @@ impl MetClient {
 
         Ok(NowcastAnswer {
             nowcast: fetched.product,
+            fetched_at: fetched.fetched_at,
+            expires: fetched.expires,
+            stale: fetched.stale,
+        })
+    }
+
+    /// Every warning MET has out now, at sea and on land, with the texts in one language. It is one
+    /// request for the whole country, whoever asks and wherever they are. It is fetched as
+    /// [`forecast`](Self::forecast) is, with the same pauses and the same limit on all requests
+    /// together, and is current for at least 10 minutes. A stale answer is at most 3 hours past
+    /// that. Each language is a copy of its own, so the two may for a while hold different lists.
+    ///
+    /// An error never stands for "no warnings": that is an answer with an empty
+    /// [`list`](Alerts::list).
+    ///
+    /// # Errors
+    ///
+    /// As [`forecast`](Self::forecast).
+    ///
+    /// # Panics
+    ///
+    /// Panics outside an application context, as the cache and the HTTP client do.
+    pub async fn alerts(&self, language: Language) -> Result<AlertsAnswer, Error> {
+        let target = Target {
+            key: format!("yr:{}:{}", Alerts::NAME, language.code()),
+            query: json!({ "lang": language.code() }),
+        };
+        let fetched = self.fetch::<Alerts>(target).await?;
+
+        Ok(AlertsAnswer {
+            alerts: fetched.product,
             fetched_at: fetched.fetched_at,
             expires: fetched.expires,
             stale: fetched.stale,

@@ -1,0 +1,1211 @@
+{
+ "features": [
+  {
+   "geometry": {
+    "coordinates": [
+     [
+      [
+       12.9463,
+       65.7885
+      ],
+      [
+       12.8769,
+       65.4846
+      ],
+      [
+       13.7354,
+       65.4176
+      ],
+      [
+       13.9097,
+       65.6969
+      ],
+      [
+       14.4533,
+       66.1771
+      ],
+      [
+       15.0028,
+       66.5223
+      ],
+      [
+       14.0535,
+       66.5986
+      ],
+      [
+       13.4214,
+       66.2131
+      ],
+      [
+       12.9463,
+       65.7885
+      ],
+      [
+       12.9463,
+       65.7885
+      ]
+     ]
+    ],
+    "type": "Polygon"
+   },
+   "properties": {
+    "altitude_above_sea_level": 0,
+    "area": "Parts of Helgeland",
+    "awarenessResponse": "Be aware",
+    "awarenessSeriousness": "Challenging situation",
+    "awareness_level": "2; yellow; Moderate",
+    "awareness_type": "2; snow-ice",
+    "ceiling_above_sea_level": 2743,
+    "certainty": "Likely",
+    "consequences": "Locally difficult driving conditions: There may be difficult driving conditions due to ice. Transport services may also be affected. Consider using ice spikes or studded shoes: There is a risk of icy patches. ",
+    "contact": "https://www.met.no/en/contact-us",
+    "county": [
+     "18"
+    ],
+    "description": "There is risk of glaze ice, due to rain freezing on the ground and freezing rain. The rain is freezing on the ground, as well as on vehicles and other objects.",
+    "event": "ice",
+    "eventAwarenessName": "Ice",
+    "eventEndingTime": "2026-12-25T14:00:00+00:00",
+    "geographicDomain": "land",
+    "id": "2.49.0.1.578.0.20261224104629.033",
+    "instruction": "Locally difficult driving conditions: Allow extra time for travel and driving. Use correct tires and drive according to the conditions. Consider using ice spikes or studded shoes: Be aware that the ice can be difficult to see. Follow the updates: Stay updated on weather warnings. Check road conditions at vegvesen.no/trafikk. ",
+    "municipality": [
+     "1816",
+     "1824",
+     "1825",
+     "1826",
+     "1832",
+     "1833"
+    ],
+    "resources": [
+     {
+      "description": "CAP file",
+      "mimeType": "application/xml",
+      "uri": "https://api.met.no/weatherapi/metalerts/2.0/current?cap=2.49.0.1.578.0.20261224104629.033"
+     },
+     {
+      "description": "Map over Ice, yellow level, Parts of Helgeland, 2026-12-25T06:00:00+00:00, 2026-12-25T14:00:00+00:00",
+      "mimeType": "image/png",
+      "uri": "https://slaps.met.no/cap-images/407d4523-ded4-411b-be4d-c4a5a183f577.png"
+     }
+    ],
+    "riskMatrixColor": "Yellow",
+    "severity": "Moderate",
+    "status": "Actual",
+    "title": "Ice, yellow level, Parts of Helgeland, 2026-12-25T06:00:00+00:00, 2026-12-25T14:00:00+00:00",
+    "triggerLevel": "0,5mm/3h",
+    "type": "Alert",
+    "web": "https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler/vaerfenomener-som-kan-gi-farevarsel-fra-met/is"
+   },
+   "type": "Feature",
+   "when": {
+    "interval": [
+     "2026-12-25T06:00:00+00:00",
+     "2026-12-25T14:00:00+00:00"
+    ]
+   }
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     [
+      [
+       0.0,
+       75.0
+      ],
+      [
+       10.0,
+       75.0
+      ],
+      [
+       10.0,
+       77.5
+      ],
+      [
+       0.0,
+       77.5
+      ],
+      [
+       0.0,
+       75.0
+      ]
+     ]
+    ],
+    "type": "Polygon"
+   },
+   "properties": {
+    "altitude_above_sea_level": 0,
+    "area": "B3",
+    "awarenessResponse": "Be aware",
+    "awarenessSeriousness": "Challenging situation",
+    "awareness_level": "2; yellow; Moderate",
+    "awareness_type": "1; Wind",
+    "ceiling_above_sea_level": 2743,
+    "certainty": "Likely",
+    "consequences": "Moderately high waves: Waves with breaking crests forming spindrift. Considerable airborne spray.",
+    "contact": "https://www.met.no/en/contact-us",
+    "county": [],
+    "description": "East gale 8.",
+    "event": "gale",
+    "eventAwarenessName": "Gale Force",
+    "geographicDomain": "marine",
+    "id": "2.49.0.1.578.0.261224220000.0840_1_0",
+    "instruction": "Do not go out in a small boat: High risk of dangerous situations when in a small boat at sea",
+    "resources": [
+     {
+      "description": "CAP file",
+      "mimeType": "application/xml",
+      "uri": "https://api.met.no/weatherapi/metalerts/2.0/current?cap=2.49.0.1.578.0.261224220000.0840_1_0"
+     }
+    ],
+    "riskMatrixColor": "Yellow",
+    "severity": "Moderate",
+    "status": "Actual",
+    "title": "Gale Force, B3, 25 December 03:00 UTC to 26 December 10:00 UTC.",
+    "triggerLevel": "17.2 m/s",
+    "type": "Update",
+    "web": "\n      https://www.met.no/vaer-og-klima/Ekstremvaervarsler-og-andre-farevarsler\n    "
+   },
+   "type": "Feature",
+   "when": {
+    "interval": [
+     "2026-12-25T03:00:00+00:00",
+     "2026-12-26T10:00:00+00:00"
+    ]
+   }
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     [
+      [
+       [
+        11.2387,
+        64.7582
+       ],
+       [
+        12.0332,
+        65.05
+       ],
+       [
+        12.6832,
+        65.9497
+       ],
+       [
+        12.3167,
+        65.9497
+       ],
+       [
+        11.874605,
+        65.982895
+       ],
+       [
+        11.8,
+        65.9
+       ],
+       [
+        11.4,
+        65.2
+       ],
+       [
+        11.25,
+        65.0
+       ],
+       [
+        11.0,
+        65.0025
+       ],
+       [
+        10.645264,
+        65.001613
+       ],
+       [
+        11.2387,
+        64.7582
+       ],
+       [
+        11.2387,
+        64.7582
+       ]
+      ]
+     ],
+     [
+      [
+       [
+        13.5832,
+        66.9497
+       ],
+       [
+        13.356359,
+        67.04727
+       ],
+       [
+        12.8,
+        66.8
+       ],
+       [
+        12.25,
+        66.4
+       ],
+       [
+        11.874605,
+        65.982895
+       ],
+       [
+        12.3167,
+        65.9497
+       ],
+       [
+        12.6832,
+        65.9497
+       ],
+       [
+        13.7607,
+        66.9133
+       ],
+       [
+        13.5832,
+        66.9497
+       ],
+       [
+        13.5832,
+        66.9497
+       ]
+      ]
+     ]
+    ],
+    "type": "MultiPolygon"
+   },
+   "properties": {
+    "altitude_above_sea_level": 0,
+    "area": "Roervik - Stoett",
+    "awarenessResponse": "Be aware",
+    "awarenessSeriousness": "Challenging situation",
+    "awareness_level": "2; yellow; Moderate",
+    "awareness_type": "1; Wind",
+    "ceiling_above_sea_level": 2743,
+    "certainty": "Likely",
+    "consequences": "Moderate waves: Risk of dangerous situations when in a small boat at sea. Moderately high waves: Waves with breaking crests forming spindrift. Considerable airborne spray. ",
+    "contact": "https://www.met.no/en/contact-us",
+    "county": [],
+    "description": "From Friday early morning southeast gale force 8. first in southern parts. Friday forenoon veering southwest and decreasing, first in southern parts.",
+    "event": "gale",
+    "eventAwarenessName": "Gale",
+    "eventEndingTime": "2026-12-25T10:00:00+00:00",
+    "geographicDomain": "marine",
+    "id": "2.49.0.1.578.0.20261224190610.086",
+    "instruction": "Do not go out in a small boat: High risk of dangerous situations when in a small boat at sea. ",
+    "resources": [
+     {
+      "description": "CAP file",
+      "mimeType": "application/xml",
+      "uri": "https://api.met.no/weatherapi/metalerts/2.0/current?cap=2.49.0.1.578.0.20261224190610.086"
+     }
+    ],
+    "riskMatrixColor": "Yellow",
+    "severity": "Moderate",
+    "status": "Actual",
+    "title": "Gale, yellow level, Roervik - Stoett, 2026-12-25T00:00:00+00:00, 2026-12-25T10:00:00+00:00",
+    "triggerLevel": "17.2m/s",
+    "type": "Update",
+    "web": "https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler/vaerfenomener-som-kan-gi-farevarsel-fra-met/kuling-stormvarsel-for-kyst-og-naere-fiskebanker"
+   },
+   "type": "Feature",
+   "when": {
+    "interval": [
+     "2026-12-25T00:00:00+00:00",
+     "2026-12-25T10:00:00+00:00"
+    ]
+   }
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     [
+      [
+       15.5,
+       80.75
+      ],
+      [
+       11.0,
+       80.4
+      ],
+      [
+       11.0,
+       80.0
+      ],
+      [
+       15.9692,
+       80.0
+      ],
+      [
+       16.26,
+       80.06
+      ],
+      [
+       18.3,
+       80.35
+      ],
+      [
+       20.0,
+       80.54
+      ],
+      [
+       22.8,
+       80.5
+      ],
+      [
+       27.0,
+       80.2
+      ],
+      [
+       30.0,
+       80.2
+      ],
+      [
+       30.0,
+       81.6
+      ],
+      [
+       19.5,
+       81.2
+      ],
+      [
+       15.5,
+       80.75
+      ]
+     ]
+    ],
+    "type": "Polygon"
+   },
+   "properties": {
+    "altitude_above_sea_level": 0,
+    "area": "BnS",
+    "awarenessResponse": "Be prepared",
+    "awarenessSeriousness": "Severe situation",
+    "awareness_level": "3; orange; Severe",
+    "awareness_type": "7; coastalevent",
+    "ceiling_above_sea_level": 2743,
+    "certainty": "Likely",
+    "consequences": "High risk of small boats sinking: Strong ice buildup is expected on the front/bridge of the boat. There’s a high risk that the boat will lose stability, capsize, and sink. Strong ice accumulation can make it difficult to remove ice quickly enough to prevent an accident. Heavy ice buildup on surfaces: There is a high risk of significant ice buildup on surfaces of boats in the area. Ice will cause slippery decks, railings, and ladders, and outdoor operations will be difficult. Rescue equipment may be affected: Ice buildup on rescue equipment may occur, and ice could damage communication and navigation equipment. Heavy ice accumulation will pose a significant safety risk.",
+    "contact": "https://www.met.no/en/contact-us",
+    "county": [],
+    "description": "Risk of severe icing.",
+    "event": "icing",
+    "eventAwarenessName": "Severe icing on ships",
+    "eventEndingTime": "2026-12-25T00:00:00+00:00",
+    "geographicDomain": "marine",
+    "id": "2.49.0.1.578.0.261224100000.52077_7_0",
+    "instruction": "Heavy ice buildup on surfaces: Rapidly remove ice from the boat.",
+    "resources": [
+     {
+      "description": "CAP file",
+      "mimeType": "application/xml",
+      "uri": "https://api.met.no/weatherapi/metalerts/2.0/all?cap=2.49.0.1.578.0.261224100000.52077_7_0"
+     }
+    ],
+    "riskMatrixColor": "Orange",
+    "severity": "Severe",
+    "status": "Actual",
+    "title": "Severe icing on ships, orange level, BnS, 24 December 10:00 UTC to 25 December 00:00 UTC.",
+    "triggerLevel": "1.34 cm/h",
+    "type": "Update",
+    "web": "\n      https://www.met.no/vaer-og-klima/Ekstremvaervarsler-og-andre-farevarsler\n    "
+   },
+   "type": "Feature",
+   "when": {
+    "interval": [
+     "2026-12-24T10:00:00+00:00",
+     "2026-12-25T00:00:00+00:00"
+    ]
+   }
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     [
+      [
+       8.48971,
+       58.3296
+      ],
+      [
+       7.67673,
+       58.2686
+      ],
+      [
+       7.21618,
+       58.3525
+      ],
+      [
+       6.97233,
+       58.3924
+      ],
+      [
+       6.62182,
+       58.3873
+      ],
+      [
+       6.5486,
+       58.3615
+      ],
+      [
+       6.37468,
+       58.2514
+      ],
+      [
+       6.47048,
+       58.0863
+      ],
+      [
+       6.77921,
+       57.9737
+      ],
+      [
+       7.09356,
+       57.9499
+      ],
+      [
+       7.54808,
+       57.9397
+      ],
+      [
+       8.18186,
+       58.0601
+      ],
+      [
+       8.4949,
+       58.19
+      ],
+      [
+       8.62913,
+       58.3106
+      ],
+      [
+       8.48971,
+       58.3296
+      ],
+      [
+       8.48971,
+       58.3296
+      ]
+     ]
+    ],
+    "type": "Polygon"
+   },
+   "properties": {
+    "altitude_above_sea_level": 0,
+    "area": "Parts of Agder",
+    "awarenessResponse": "None",
+    "awareness_level": "1; green; Minor",
+    "awareness_type": "2; snow-ice",
+    "ceiling_above_sea_level": 2743,
+    "certainty": "Likely",
+    "contact": "https://www.met.no/en/contact-us",
+    "county": [
+     "42",
+     "11"
+    ],
+    "description": "The warning is downgraded. Keep up to date with updated forecasts.",
+    "event": "snow",
+    "eventAwarenessName": "Normal snow",
+    "eventEndingTime": "2026-12-12T15:26:00+00:00",
+    "geographicDomain": "land",
+    "id": "2.49.0.1.578.0.20261212142610.083",
+    "instruction": "",
+    "municipality": [
+     "1112",
+     "4202",
+     "4204",
+     "4205",
+     "4206",
+     "4207",
+     "4215",
+     "4216",
+     "4223",
+     "4225",
+     "4226",
+     "4227"
+    ],
+    "resources": [
+     {
+      "description": "CAP file",
+      "mimeType": "application/xml",
+      "uri": "https://api.met.no/weatherapi/metalerts/2.0/all?cap=2.49.0.1.578.0.20261212142610.083"
+     },
+     {
+      "description": "Map over Downgraded alert warning for snow, Parts of Agder",
+      "mimeType": "image/png",
+      "uri": "https://slaps.met.no/cap-images/e7a5f06b-1c5f-405c-9778-df5ec60bc202.png"
+     }
+    ],
+    "riskMatrixColor": "Green",
+    "severity": "Minor",
+    "status": "Actual",
+    "title": "Downgraded alert warning for snow, Parts of Agder",
+    "triggerLevel": "10cm/24h",
+    "type": "Update",
+    "web": "https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler/vaerfenomener-som-kan-gi-farevarsel-fra-met/sno"
+   },
+   "type": "Feature",
+   "when": {
+    "interval": [
+     "2026-12-12T14:26:00+00:00",
+     "2026-12-12T15:26:00+00:00"
+    ]
+   }
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     [
+      [
+       10.579112,
+       65.471135
+      ],
+      [
+       10.089296,
+       64.992728
+      ],
+      [
+       9.996867,
+       64.869857
+      ],
+      [
+       8.94058,
+       64.357667
+      ],
+      [
+       8.130307,
+       64.05158
+      ],
+      [
+       7.64824,
+       63.768241
+      ],
+      [
+       8.108722,
+       63.598101
+      ],
+      [
+       8.240724,
+       63.422104
+      ],
+      [
+       8.343115,
+       63.359443
+      ],
+      [
+       8.742716,
+       63.447441
+      ],
+      [
+       8.757937,
+       63.420606
+      ],
+      [
+       8.803321,
+       63.402352
+      ],
+      [
+       8.798893,
+       63.371567
+      ],
+      [
+       8.911246,
+       63.356582
+      ],
+      [
+       8.815774,
+       63.266132
+      ],
+      [
+       8.862818,
+       63.231396
+      ],
+      [
+       8.833484,
+       63.198839
+      ],
+      [
+       8.482865,
+       63.149663
+      ],
+      [
+       8.263692,
+       63.154431
+      ],
+      [
+       8.102911,
+       63.129366
+      ],
+      [
+       8.203088,
+       63.022842
+      ],
+      [
+       8.243768,
+       63.01208
+      ],
+      [
+       8.328725,
+       63.045046
+      ],
+      [
+       8.425304,
+       63.046681
+      ],
+      [
+       8.481481,
+       63.079646
+      ],
+      [
+       8.502236,
+       63.048996
+      ],
+      [
+       8.652778,
+       63.064117
+      ],
+      [
+       8.807195,
+       63.126506
+      ],
+      [
+       8.983473,
+       63.119286
+      ],
+      [
+       8.98375,
+       63.117379
+      ],
+      [
+       8.995373,
+       63.103621
+      ],
+      [
+       8.959121,
+       63.092996
+      ],
+      [
+       8.972958,
+       63.072562
+      ],
+      [
+       9.083927,
+       63.090407
+      ],
+      [
+       9.104405,
+       63.029108
+      ],
+      [
+       9.17774,
+       62.99301
+      ],
+      [
+       9.110494,
+       62.971078
+      ],
+      [
+       9.130972,
+       62.957728
+      ],
+      [
+       9.114645,
+       62.958001
+      ],
+      [
+       9.122393,
+       62.935116
+      ],
+      [
+       9.307804,
+       62.905284
+      ],
+      [
+       9.286219,
+       62.877358
+      ],
+      [
+       9.331326,
+       62.862102
+      ],
+      [
+       9.323578,
+       62.80952
+      ],
+      [
+       9.364811,
+       62.794128
+      ],
+      [
+       9.077286,
+       62.759664
+      ],
+      [
+       8.920102,
+       62.71185
+      ],
+      [
+       9.15228,
+       62.572905
+      ],
+      [
+       9.243879,
+       62.556014
+      ],
+      [
+       9.205966,
+       62.520733
+      ],
+      [
+       9.183828,
+       62.426604
+      ],
+      [
+       9.062065,
+       62.372661
+      ],
+      [
+       9.60197,
+       62.255784
+      ],
+      [
+       9.79845,
+       62.287796
+      ],
+      [
+       9.854904,
+       62.330978
+      ],
+      [
+       9.821419,
+       62.342829
+      ],
+      [
+       9.839407,
+       62.362172
+      ],
+      [
+       9.900288,
+       62.344463
+      ],
+      [
+       9.934326,
+       62.355225
+      ],
+      [
+       9.95176,
+       62.397181
+      ],
+      [
+       10.097598,
+       62.42783
+      ],
+      [
+       10.005723,
+       62.558057
+      ],
+      [
+       10.136617,
+       62.674798
+      ],
+      [
+       10.176467,
+       62.697002
+      ],
+      [
+       10.325072,
+       62.695368
+      ],
+      [
+       10.592949,
+       62.663764
+      ],
+      [
+       10.672094,
+       62.675071
+      ],
+      [
+       10.740447,
+       62.645375
+      ],
+      [
+       10.825404,
+       62.688284
+      ],
+      [
+       10.928349,
+       62.696321
+      ],
+      [
+       11.160804,
+       62.647418
+      ],
+      [
+       11.196226,
+       62.594156
+      ],
+      [
+       11.196502,
+       62.593202
+      ],
+      [
+       11.196502,
+       62.593066
+      ],
+      [
+       11.195395,
+       62.588707
+      ],
+      [
+       11.196502,
+       62.587345
+      ],
+      [
+       11.196779,
+       62.583803
+      ],
+      [
+       11.195672,
+       62.581896
+      ],
+      [
+       11.195672,
+       62.58067
+      ],
+      [
+       11.196226,
+       62.579171
+      ],
+      [
+       11.195672,
+       62.578627
+      ],
+      [
+       11.310239,
+       62.520324
+      ],
+      [
+       11.314114,
+       62.52046
+      ],
+      [
+       11.447222,
+       62.469923
+      ],
+      [
+       11.555978,
+       62.371571
+      ],
+      [
+       11.671652,
+       62.381788
+      ],
+      [
+       11.688809,
+       62.350457
+      ],
+      [
+       11.727275,
+       62.347596
+      ],
+      [
+       11.774873,
+       62.382741
+      ],
+      [
+       12.050222,
+       62.34855
+      ],
+      [
+       12.131858,
+       62.31
+      ],
+      [
+       12.254727,
+       62.331114
+      ],
+      [
+       12.056033,
+       62.611864
+      ],
+      [
+       12.136286,
+       62.747949
+      ],
+      [
+       12.074574,
+       62.902559
+      ],
+      [
+       12.218198,
+       63.000366
+      ],
+      [
+       11.974674,
+       63.269265
+      ],
+      [
+       12.21294,
+       63.478636
+      ],
+      [
+       12.149845,
+       63.593879
+      ],
+      [
+       12.299281,
+       63.672069
+      ],
+      [
+       12.683385,
+       63.974206
+      ],
+      [
+       12.926633,
+       64.057846
+      ],
+      [
+       13.211114,
+       64.095307
+      ],
+      [
+       13.967424,
+       64.007989
+      ],
+      [
+       14.156985,
+       64.195156
+      ],
+      [
+       14.113815,
+       64.462421
+      ],
+      [
+       13.654163,
+       64.580388
+      ],
+      [
+       13.977386,
+       64.85964
+      ],
+      [
+       14.325792,
+       65.119004
+      ],
+      [
+       14.16418,
+       65.139301
+      ],
+      [
+       13.411192,
+       65.099116
+      ],
+      [
+       13.152447,
+       65.115871
+      ],
+      [
+       13.085201,
+       65.110014
+      ],
+      [
+       12.96759,
+       65.032777
+      ],
+      [
+       12.907815,
+       65.028962
+      ],
+      [
+       12.947942,
+       64.999947
+      ],
+      [
+       12.906985,
+       64.974202
+      ],
+      [
+       12.774707,
+       64.975428
+      ],
+      [
+       12.791311,
+       64.95336
+      ],
+      [
+       12.768342,
+       64.940692
+      ],
+      [
+       12.628592,
+       64.939466
+      ],
+      [
+       12.56107,
+       64.990276
+      ],
+      [
+       12.389219,
+       64.991229
+      ],
+      [
+       12.276866,
+       64.959762
+      ],
+      [
+       12.187204,
+       64.978016
+      ],
+      [
+       12.191632,
+       64.998994
+      ],
+      [
+       12.149845,
+       65.018882
+      ],
+      [
+       12.119958,
+       65.012888
+      ],
+      [
+       12.131581,
+       64.998994
+      ],
+      [
+       12.049668,
+       65.014932
+      ],
+      [
+       12.048838,
+       65.066968
+      ],
+      [
+       11.878648,
+       65.066423
+      ],
+      [
+       11.960284,
+       65.116825
+      ],
+      [
+       11.915453,
+       65.160415
+      ],
+      [
+       11.836031,
+       65.157963
+      ],
+      [
+       11.485964,
+       65.236835
+      ],
+      [
+       11.400454,
+       65.295682
+      ],
+      [
+       11.021331,
+       65.394442
+      ],
+      [
+       10.579112,
+       65.471135
+      ],
+      [
+       10.579112,
+       65.471135
+      ]
+     ]
+    ],
+    "type": "Polygon"
+   },
+   "properties": {
+    "altitude_above_sea_level": 0,
+    "area": "Trøndelag",
+    "awarenessResponse": "Be aware",
+    "awarenessSeriousness": "Challenging situation",
+    "awareness_level": "2; yellow; Moderate",
+    "awareness_type": "8; forest-fire",
+    "ceiling_above_sea_level": 2743,
+    "certainty": "Possible",
+    "consequences": "TEST TEST TEST Vegetation is very easily ignited and very large areas may be affected. ",
+    "contact": "https://www.met.no/en/contact-us",
+    "county": [
+     "50"
+    ],
+    "description": "TEST TEST TEST TEST TEST",
+    "event": "forestFire",
+    "eventAwarenessName": "TEST TEST TEST Risk of high forest fires",
+    "geographicDomain": "land",
+    "id": "2.49.0.1.578.0.20240319110603.082",
+    "instruction": "TEST TEST TEST Be very careful with open fire. Follow the instructions from the local authorities. Emergency services should assess a necessary level of alertness. ",
+    "municipality": [
+     "5001",
+     "5006",
+     "5007",
+     "5014",
+     "5020",
+     "5021",
+     "5022",
+     "5025",
+     "5026",
+     "5027",
+     "5028",
+     "5029",
+     "5031",
+     "5032",
+     "5033",
+     "5034",
+     "5035",
+     "5036",
+     "5037",
+     "5038",
+     "5041",
+     "5042",
+     "5043",
+     "5044",
+     "5045",
+     "5046",
+     "5047",
+     "5049",
+     "5052",
+     "5053",
+     "5054",
+     "5055",
+     "5056",
+     "5057",
+     "5058",
+     "5059",
+     "5060",
+     "5061"
+    ],
+    "resources": [
+     {
+      "description": "CAP file",
+      "mimeType": "application/xml",
+      "uri": "https://api.met.no/weatherapi/metalerts/2.0/example?cap=2.49.0.1.578.0.20240319110603.082"
+     }
+    ],
+    "riskMatrixColor": "Yellow",
+    "severity": "Severe",
+    "status": "Test",
+    "title": "TEST TEST TEST Risk of high forest fires, yellow level, Trøndelag, 2024-03-19T14:06:00+00:00, 2024-03-19T20:06:00+00:00",
+    "type": "Alert",
+    "web": "https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler/vaerfenomener-som-kan-gi-farevarsel-fra-met/varsel-om-skogbrannfare"
+   },
+   "type": "Feature",
+   "when": {
+    "interval": [
+     "2024-03-19T14:06:00+00:00",
+     "2034-03-19T20:06:00+00:00"
+    ]
+   }
+  }
+ ],
+ "lang": "en",
+ "lastChange": "2026-12-25T00:46:40+00:00",
+ "type": "FeatureCollection"
+}

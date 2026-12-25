@@ -1,20 +1,22 @@
-//! MET Norway's weather forecasts and nowcasts for Laravel for Rust, fetched by MET's rules: an
-//! honest `User-Agent`, at most four decimals, a cached copy until it expires, `If-Modified-Since`
-//! after that, and a stop when MET says so.
+//! MET Norway's weather forecasts, nowcasts and warnings for Laravel for Rust, fetched by MET's
+//! rules: an honest `User-Agent`, at most four decimals, a cached copy until it expires,
+//! `If-Modified-Since` after that, and a stop when MET says so.
 //!
-//! An application adds [`YrServiceProvider`] and takes a [`MetClient`] where it needs a forecast.
-//! Before it does, a person has to read and accept MET's terms of service:
+//! An application adds [`YrServiceProvider`] and takes a [`MetClient`] where it needs a forecast or
+//! the warnings. Before it does, a person has to read and accept MET's terms of service:
 //! <https://api.met.no/doc/TermsOfService>.
 //!
 //! A [`Forecast`] is a list of [`Step`]s, summed up into [`Day`]s by [`Forecast::days`]. [`Sun`]
 //! gives sunrise and sunset, a [`Symbol`] has an icon, and [`credit`] holds the words MET asks to
 //! be shown with its data. A [`Nowcast`] is what the weather radar expects in the next two hours:
-//! the rain at every fifth minute, or that the radar does not see the place ([`Radar`]).
+//! the rain at every fifth minute, or that the radar does not see the place ([`Radar`]). [`Alerts`]
+//! are the weather warnings MET has out, each an [`Alert`] with its area and texts.
 //!
 //! This is an unofficial package, not made or endorsed by MET Norway, NRK or Yr.
 
 #![warn(missing_docs)]
 
+mod alerts;
 mod config;
 pub mod credit;
 mod days;
@@ -30,11 +32,14 @@ use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
 
+pub use crate::alerts::{
+    Alert, Alerts, Certainty, Domain, Event, Language, Level, MessageType, Polygon, Severity, Status,
+};
 pub use crate::config::YrConfig;
 pub use crate::days::Day;
 pub use crate::error::{Error, IdentificationError};
 pub use crate::forecast::{Forecast, Period, Step};
-pub use crate::met::{Answer, MetClient, NowcastAnswer, Place};
+pub use crate::met::{AlertsAnswer, Answer, MetClient, NowcastAnswer, Place};
 pub use crate::nowcast::{Nowcast, NowcastStep, Radar};
 pub use crate::sun::Sun;
 pub use crate::symbol::{Light, Symbol};
