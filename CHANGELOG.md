@@ -1,11 +1,15 @@
 # Changelog
 
+The answer structs, and what they hold, have public fields that an application may name in full, so a
+new field on one is a minor-version change.
+
 ## Unreleased
 
 - `MetClient::alerts`: the weather warnings MET's MetAlerts 2.0 has out now (`current.json`), in
   Norwegian or English, each with its event, level, times, area, shape and texts, on land and at sea.
-  A list is current for at least 10 minutes and used for at most 3 hours past that. What is not known
-  is kept as `Unknown`, and an answer that cannot be read whole is an error, never an empty list.
+  A list is current for at least 10 minutes and at most 3 hours, and used for at most 3 hours past
+  that. What is not known is kept as `Unknown`, and an answer that cannot be read whole is an error,
+  never an empty list.
 - The pause after a `403` or `429` and the limit on requests cover the warnings too.
 - Nothing changes for forecasts and nowcasts, also not the copies already in the cache.
 

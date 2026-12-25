@@ -19,8 +19,9 @@ The package keeps these of MET's rules itself:
   start.
 - Coordinates are sent with at most four decimals.
 - Nothing is asked for again before it expires, and what you have counts as current for at least
-  30 minutes for a forecast, 1 minute for a nowcast and 10 minutes for the warnings (and at most two
-  days, whatever `Expires` says). After that the request carries `If-Modified-Since`.
+  30 minutes for a forecast, 1 minute for a nowcast and 10 minutes for the warnings. Whatever
+  `Expires` says, it is at most two days for a forecast or a nowcast and 3 hours for the warnings.
+  After that the request carries `If-Modified-Since`.
 - Requests ask for gzip, and all of them together stay under half of MET's limit of 20 a second.
 - When MET says to slow down (`429`) or refuses you (`403`), every request stops for at least a
   minute, and a longer pause is never cut short.
@@ -242,31 +243,47 @@ nothing about where your users are. The texts come in `Language::Norwegian` or `
 each a request and a cached copy of its own; the identifiers and shapes are the same in both.
 
 ```rust,no_run
+use laravel::time::Timestamp;
 use laravel_yr::{Alert, Domain, Error, Language, MetClient};
 
-/// What to warn a walker of: the warnings in force that are not for boats.
-async fn warnings(met: &MetClient) -> Result<Vec<Alert>, Error> {
+/// What to warn a walker of, and how old that knowledge is.
+struct Warnings {
+    /// The warnings in force that are not for boats.
+    in_force: Vec<Alert>,
+    /// When MET last said so.
+    fetched_at: Timestamp,
+    /// The list has expired. An empty `in_force` then means "not known", not "none".
+    stale: bool,
+}
+
+async fn warnings(met: &MetClient) -> Result<Warnings, Error> {
     let answer = met.alerts(Language::Norwegian).await?;
     let now = laravel::now().timestamp();
 
-    Ok(answer
-        .alerts
-        .in_force(now)
-        .filter(|alert| alert.domain != Domain::Marine)
-        .cloned()
-        .collect())
+    Ok(Warnings {
+        in_force: answer
+            .alerts
+            .in_force(now)
+            .filter(|alert| alert.domain != Domain::Marine)
+            .cloned()
+            .collect(),
+        fetched_at: answer.fetched_at,
+        stale: answer.stale,
+    })
 }
 ```
 
-**An error is not "no warnings".** That is an answer with an empty `alerts.list`. An error means you
-do not know, and so does a `stale` answer about anything issued since its `fetched_at`: say so to
-whoever reads it, and do not say that all is well.
+**Neither an error nor an old answer is "no warnings".** That is an answer that is not `stale` and
+has an empty `alerts.list`. An error means you do not know. So does a `stale` answer about anything
+issued since its `fetched_at`, also when nothing in it is in force: show its time, and do not say
+that all is well.
 
 Each `Alert` has:
 
 - `id`, and `message`: an `Alert`, an `Update` of an earlier one, or a `Cancel` of one sent by
   mistake. Each answer is the whole list, and MET leaves out what has been replaced: put it in the
-  place of the last one rather than merging the two.
+  place of the last one rather than merging the two. Do not rely on `id` to drop duplicates: it
+  names a message, and an update has a new one. It pairs the two languages.
 - `event`: wind, gale, rain, snow, ice, rainFlood, blowingSnow, stormSurge, polarLow, forestFire,
   icing or lightning. `code()` gives MET's word for it.
 - `level`: yellow, orange or red, and green on a warning MET has taken down. With `severity` and
@@ -276,8 +293,10 @@ Each `Alert` has:
 - `onset` (when the weather begins), `expires` (until when the warning holds) and `ending` (when the
   weather is expected to be over, often unsaid).
 - `area` in words, `counties`, `municipalities`, `altitude` and `ceiling` in metres, and `shape`: a
-  list of polygons, each a list of rings of `[longitude, latitude]`, the outer one first. `None`
-  means that MET gave no shape this package could read in full, not that the warning holds nowhere.
+  list of polygons, each a list of closed rings of `[longitude, latitude]`, the outer one first.
+  `None` means that MET gave no shape this package could read in full, not that the warning holds
+  nowhere.
+- `counties` and `municipalities` may be empty or incomplete. Do not use them to rule a warning out.
 - The texts `title`, `name`, `description`, `instruction`, `consequences`, `response`, `seriousness`,
   `trigger_level` and `incident`, and the addresses `web`, `contact` and `map`. Each may be `None`.
 
@@ -286,8 +305,9 @@ lifted (`is_lifted()`: a `Cancel`, or level green). A lifted one stays in the li
 if you want to say that it is over. A value this version does not know is kept as `Unknown`, with
 what MET sent, and never takes a warning out of force.
 
-A list is current until MET's `Expires`, and at least 10 minutes, which is how often MET's terms let
-you look for warnings. A stale one is at most 3 hours past that: then there is no answer. An answer
+A list is current until MET's `Expires`, at least 10 minutes, which is how often MET's terms let you
+look for warnings, and at most 3 hours. A stale one is at most 3 hours past that: then there is no
+answer. An answer
 that is not a list of warnings, or has one without an identifier, is refused as unreadable and
 leaves the old copy in place.
 
