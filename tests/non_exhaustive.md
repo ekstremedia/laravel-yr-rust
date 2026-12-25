@@ -1,5 +1,5 @@
-MET may add symbol codes and the package new reasons for failing, so an application's `match` must
-have a wildcard. Each block below names every variant there is and must still not compile. It runs
+MET may add symbol codes and kinds of warning, and the package new reasons for failing, so an
+application's `match` must have a wildcard. Each block below names every variant there is and must still not compile. It runs
 with the documentation tests.
 
 ```rust,compile_fail,E0004
@@ -18,6 +18,19 @@ fn every(symbol: Symbol) {
         RainAndThunder | HeavyRainAndThunder | LightSleet | Sleet | HeavySleet | LightSleetAndThunder => {}
         SleetAndThunder | HeavySleetAndThunder | LightSnow | Snow | HeavySnow | LightSnowAndThunder => {}
         SnowAndThunder | HeavySnowAndThunder | Unknown(_) => {}
+    }
+}
+```
+
+```rust,compile_fail,E0004
+use laravel_yr::Event;
+
+fn every(event: Event) {
+    use Event::*;
+
+    match event {
+        Wind | Gale | Rain | Snow | Ice | RainFlood | BlowingSnow | StormSurge | PolarLow | ForestFire => {}
+        Icing | Lightning | Unknown(_) => {}
     }
 }
 ```

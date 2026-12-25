@@ -1,9 +1,9 @@
 [package]
 name = "laravel-yr"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.99"
-description = "MET Norway's weather forecasts and nowcasts for Laravel for Rust, fetched by MET's rules. Unofficial."
+description = "MET Norway's weather forecasts, nowcasts and warnings for Laravel for Rust, fetched by MET's rules. Unofficial."
 license = "MIT"
 repository = "https://github.com/ekstremedia/laravel-yr-rust"
 publish = false

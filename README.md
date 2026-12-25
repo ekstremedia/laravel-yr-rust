@@ -1,8 +1,8 @@
 # laravel-yr
 
 Weather forecasts from MET Norway for [Laravel for Rust](https://github.com/laravel/rust-framework),
-fetched by MET's rules and typed: hour by hour, day by day, with icons and sunset, and the rain of
-the next two hours from the weather radar. The Rust sister of
+fetched by MET's rules and typed: hour by hour, day by day, with icons and sunset, the rain of the
+next two hours from the weather radar, and the weather warnings. The Rust sister of
 [ekstremedia/laravel-yr](https://github.com/ekstremedia/laravel-yr).
 
 **This is an unofficial package.** It is not made or endorsed by MET Norway, NRK or Yr.
@@ -19,8 +19,9 @@ The package keeps these of MET's rules itself:
   start.
 - Coordinates are sent with at most four decimals.
 - Nothing is asked for again before it expires, and what you have counts as current for at least
-  30 minutes for a forecast and 1 minute for a nowcast (and at most two days, whatever `Expires`
-  says). After that the request carries `If-Modified-Since`.
+  30 minutes for a forecast, 1 minute for a nowcast and 10 minutes for the warnings. Whatever
+  `Expires` says, it is at most two days for a forecast or a nowcast and 3 hours for the warnings.
+  After that the request carries `If-Modified-Since`.
 - Requests ask for gzip, and all of them together stay under half of MET's limit of 20 a second.
 - When MET says to slow down (`429`) or refuses you (`403`), every request stops for at least a
   minute, and a longer pause is never cut short.
@@ -28,13 +29,13 @@ The package keeps these of MET's rules itself:
   has disconnected, unless the application stops first.
 
 **Waiting for `Expires`, the limit on all requests together and the pauses hold only with a cache
-store that keeps what is put in it and is shared by every process.** The forecasts and nowcasts, the
-pauses, the locks and the count of requests live in the application's cache. With
+store that keeps what is put in it and is shared by every process.** The forecasts, nowcasts and
+warnings, the pauses, the locks and the count of requests live in the application's cache. With
 `CACHE_STORE=discard` nothing is kept at all. With `CACHE_STORE=memory`, which Laravel uses when none is set, each process keeps
 its own and forgets it when it restarts. Use `database` or `redis`.
 
-With the `database` store on your application's own connection, call `forecast` and `nowcast`
-outside a database transaction: it asks MET from a spawned task, and the framework refuses that task's queries while the
+With the `database` store on your application's own connection, call `forecast`, `nowcast` and
+`alerts` outside a database transaction: it asks MET from a spawned task, and the framework refuses that task's queries while the
 transaction is open.
 
 These are yours to keep:
@@ -50,7 +51,7 @@ It is not on crates.io. In `Cargo.toml`:
 
 ```toml
 [dependencies]
-laravel-yr = { git = "https://github.com/ekstremedia/laravel-yr-rust", tag = "v0.2.0" }
+laravel-yr = { git = "https://github.com/ekstremedia/laravel-yr-rust", tag = "v0.3.0" }
 ```
 
 Add the provider:
@@ -233,6 +234,92 @@ A nowcast is current until MET's `Expires`, at least a minute, and a stale one i
 past that: then there is no answer. A place outside the Nordics, which MET refuses with a `422` and
 `X-ErrorClass: Outsidegeographicarea`, is answered as `NoCoverage` with no `updated_at`, and not
 asked for again for an hour. Any other `422` is an error like any other refusal.
+
+## Weather warnings
+
+`alerts` fetches MET's [MetAlerts](https://api.met.no/weatherapi/metalerts/2.0/documentation): every
+warning MET has out now, for the whole country, at sea as on land. It takes no place, so it says
+nothing about where your users are. The texts come in `Language::Norwegian` or `Language::English`,
+each a request and a cached copy of its own; the identifiers and shapes are the same in both.
+
+```rust,no_run
+use laravel::time::Timestamp;
+use laravel_yr::{Alert, Domain, Error, Language, MetClient};
+
+/// What to warn a walker of, and how old that knowledge is.
+struct Warnings {
+    /// The warnings in force that are not for boats.
+    in_force: Vec<Alert>,
+    /// When MET last said so.
+    fetched_at: Timestamp,
+    /// The list has expired. An empty `in_force` then means "not known", not "none".
+    stale: bool,
+}
+
+async fn warnings(met: &MetClient) -> Result<Warnings, Error> {
+    let answer = met.alerts(Language::Norwegian).await?;
+    let now = laravel::now().timestamp();
+
+    Ok(Warnings {
+        in_force: answer
+            .alerts
+            .in_force(now)
+            .filter(|alert| alert.domain != Domain::Marine)
+            .cloned()
+            .collect(),
+        fetched_at: answer.fetched_at,
+        stale: answer.stale,
+    })
+}
+```
+
+**Neither an error nor an old answer is "no warnings".** That is an answer that is not `stale` and
+has an empty `alerts.list`. An error means you do not know. So does a `stale` answer about anything
+issued since its `fetched_at`, also when nothing in it is in force: show its time, and do not say
+that all is well.
+
+Each `Alert` has:
+
+- `id`, and `message`: an `Alert`, an `Update` of an earlier one, or a `Cancel` of one sent by
+  mistake. Each answer is the whole list, and MET leaves out what has been replaced: put it in the
+  place of the last one rather than merging the two. Do not rely on `id` to drop duplicates: it
+  names a message, and an update has a new one. It pairs the two languages.
+- `event`: wind, gale, rain, snow, ice, rainFlood, blowingSnow, stormSurge, polarLow, forestFire,
+  icing or lightning. `code()` gives MET's word for it.
+- `level`: yellow, orange or red, and green on a warning MET has taken down. With `severity` and
+  `certainty`.
+- `domain`: `Land` or `Marine`. Leave out only what is `Marine`: a domain that is missing or new may
+  be about land.
+- `onset` (when the weather begins), `expires` (until when the warning holds) and `ending` (when the
+  weather is expected to be over, often unsaid).
+- `area` in words, `counties`, `municipalities`, `altitude` and `ceiling` in metres, and `shape`: a
+  list of polygons, each a list of closed rings of `[longitude, latitude]`, the outer one first.
+  `None` means that MET gave no shape this package could read in full, not that the warning holds
+  nowhere.
+- `counties` and `municipalities` may be empty or incomplete. Do not use them to rule a warning out.
+- The texts `title`, `name`, `description`, `instruction`, `consequences`, `response`, `seriousness`,
+  `trigger_level` and `incident`, and the addresses `web`, `contact` and `map`. Each may be `None`.
+
+`is_in_force(now)` is false for a warning that has run out, one that is a test, and one MET has
+lifted (`is_lifted()`: a `Cancel`, or level green). A lifted one stays in the list for about an hour,
+if you want to say that it is over. A value this version does not know is kept as `Unknown`, with
+what MET sent, and never takes a warning out of force.
+
+A list is current until MET's `Expires`, at least 10 minutes, which is how often MET's terms let you
+look for warnings, and at most 3 hours. A stale one is at most 3 hours past that: then there is no
+answer. An answer
+that is not a list of warnings, or has one without an identifier, is refused as unreadable and
+leaves the old copy in place.
+
+Some things to know:
+
+- MET calls the GeoJSON format of MetAlerts, which this reads, beta, and not for heavy use. Let your
+  server ask, never each browser.
+- Floods, landslides and avalanches are warned of by NVE, on [Varsom](https://www.varsom.no), not
+  here. MET's `rain` and `rainFlood` warnings are about the weather that causes floods, and may
+  stand beside NVE's flood warning for the same days.
+- The package ships no warning icons. Yr's are at
+  [nrkno/yr-warning-icons](https://github.com/nrkno/yr-warning-icons), under a licence of their own.
 
 ## Credit
 
