@@ -194,19 +194,24 @@ async fn rain_is_coming(met: &MetClient) -> Result<Option<bool>, Error> {
         return Ok(None);
     };
 
-    // The steps from now on, for as far as they go without a hole.
     let now = laravel::now().timestamp();
-    let (mut until, mut wet) = (now, false);
-    for step in steps.iter().filter(|step| step.time >= now) {
+    let ahead = || steps.iter().filter(|step| step.time >= now);
+    // Rain that is seen ahead is coming, whatever is missing around it.
+    if ahead().any(|step| step.precipitation_rate > 0.0) {
+        return Ok(Some(true));
+    }
+
+    // Dry is another matter: only as far as the steps go without a hole.
+    let mut until = now;
+    for step in ahead() {
         if step.time.duration_since(until) > SignedDuration::from_mins(5) {
             break;
         }
         until = step.time;
-        wet |= step.precipitation_rate > 0.0;
     }
 
     // MET reaches about 110 minutes from the first step. Much less than that says too little.
-    Ok((until.duration_since(now) >= SignedDuration::from_mins(90)).then_some(wet))
+    Ok((until.duration_since(now) >= SignedDuration::from_mins(90)).then_some(false))
 }
 ```
 
