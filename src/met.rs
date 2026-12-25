@@ -40,6 +40,8 @@ trait Product: Serialize + DeserializeOwned + Send + Sync + 'static {
     const URL: &'static str;
     /// An answer counts as current for at least this long, whatever `Expires` says.
     const MIN_FRESH: SignedDuration;
+    /// An `Expires` further ahead than this is not believed. MET's are hours ahead at most.
+    const MAX_FRESH: SignedDuration = SignedDuration::from_hours(48);
     /// How long after it expired a copy is still worth showing while MET cannot be asked.
     const USABLE_PAST_EXPIRY: SignedDuration;
 
@@ -97,6 +99,8 @@ impl Product for Alerts {
     /// MET's `Expires` is a minute or two ahead, but its terms ask those who watch for warnings to
     /// ask at most every 10 minutes.
     const MIN_FRESH: SignedDuration = SignedDuration::from_mins(10);
+    /// A list that counts as current for days would hide every warning issued in them.
+    const MAX_FRESH: SignedDuration = SignedDuration::from_hours(3);
     /// A warning holds for hours, but a newer one is missing from an old list.
     const USABLE_PAST_EXPIRY: SignedDuration = SignedDuration::from_hours(3);
 
@@ -111,8 +115,6 @@ const TIMEOUT: SignedDuration = SignedDuration::from_secs(10);
 const WAIT: SignedDuration = SignedDuration::from_secs(12);
 /// A request's lock outlives the request it guards, and frees itself if its holder dies.
 const LOCK: SignedDuration = SignedDuration::from_secs(30);
-/// An `Expires` further ahead than this is not believed. MET's are hours ahead at most.
-const LONGEST_FRESH: SignedDuration = SignedDuration::from_hours(48);
 /// The least a copy is kept, to be revalidated with `If-Modified-Since`. One that expires late is
 /// kept longer: until it is no longer [usable](Product::USABLE_PAST_EXPIRY).
 const KEEP: SignedDuration = SignedDuration::from_hours(24);
@@ -129,6 +131,7 @@ const HOLD: SignedDuration = SignedDuration::from_mins(1);
 /// of MET's limit for an application.
 const PER_SECOND: u32 = 5;
 /// Far above any answer (some hundred kilobytes at most): only a broken or hostile one is larger.
+/// It is checked as the body is unpacked, once it has all arrived, which [`TIMEOUT`] bounds.
 const LARGEST_BODY: u64 = 4 * 1024 * 1024;
 /// Set while nothing may be asked for, to when that ends.
 const PAUSED: &str = "yr:paused";
@@ -295,7 +298,7 @@ impl<P: Product> Kept<P> {
         Ok(Self {
             product: P::read(&unpacked(response)?)?,
             fetched_at: now,
-            expires: expiry(response, now, P::MIN_FRESH),
+            expires: expiry::<P>(response, now),
             last_modified: response.header("last-modified").map(str::to_owned),
         })
     }
@@ -306,7 +309,7 @@ impl<P: Product> Kept<P> {
 
         Self {
             fetched_at: now,
-            expires: expiry(response, now, P::MIN_FRESH),
+            expires: expiry::<P>(response, now),
             last_modified: last_modified.or(self.last_modified),
             ..self
         }
@@ -682,14 +685,15 @@ fn unpacked(response: &Response) -> Result<Vec<u8>, Error> {
 }
 
 /// When an answer stops being current: MET's `Expires`, but never sooner than the product's
-/// `min_fresh` from now nor later than [`LONGEST_FRESH`].
-fn expiry(response: &Response, now: Timestamp, min_fresh: SignedDuration) -> Timestamp {
-    let soonest = now + min_fresh;
+/// [`MIN_FRESH`](Product::MIN_FRESH) from now nor later than its
+/// [`MAX_FRESH`](Product::MAX_FRESH).
+fn expiry<P: Product>(response: &Response, now: Timestamp) -> Timestamp {
+    let soonest = now + P::MIN_FRESH;
 
     response
         .header("expires")
         .and_then(http_date)
-        .map_or(soonest, |expires| expires.clamp(soonest, now + LONGEST_FRESH))
+        .map_or(soonest, |expires| expires.clamp(soonest, now + P::MAX_FRESH))
 }
 
 /// How long a `429` asks for: seconds or a date, else [`PAUSE`], and at least [`SHORTEST_PAUSE`].

@@ -16,8 +16,6 @@ use crate::forecast::YEARS;
 /// Far above the warnings MET has out at once, which are some tens (all of a month are some
 /// hundreds). More is broken or forged.
 const MOST_ALERTS: usize = 2000;
-/// The least points of a closed ring: a triangle, and the first one again.
-const SHORTEST_RING: usize = 4;
 
 /// The language of the texts. Everything else in the answer is the same in both.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -63,7 +61,8 @@ impl Alerts {
 /// A text MET left out or left empty is `None`, as is a time or a number that cannot be read.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Alert {
-    /// MET's CAP identifier, the same in both languages. An update has one of its own.
+    /// MET's CAP identifier, the same in both languages. It names a message, not a danger: an
+    /// update has one of its own, so do not rely on it to drop duplicates.
     pub id: String,
     /// Whether it is new, replaces an earlier one, or calls one off.
     pub message: MessageType,
@@ -88,9 +87,11 @@ pub struct Alert {
     pub ending: Option<Timestamp>,
     /// The area in words. It is written in the language asked for.
     pub area: Option<String>,
-    /// The counties it touches, as their numbers. None at sea, as a rule.
+    /// The counties it touches, as their numbers. None at sea, as a rule. The list may be empty
+    /// or incomplete: never rule a warning out because a county is not in it.
     pub counties: Vec<String>,
-    /// The municipalities it touches, as their numbers. MET often leaves them out.
+    /// The municipalities it touches, as their numbers. MET often leaves them out, so this too may
+    /// be empty or incomplete and must not be used to rule a warning out.
     pub municipalities: Vec<String>,
     /// The area's shape. `None` when MET gave none that can be read in full: the warning then holds
     /// somewhere, and a map should not take it to hold nowhere.
@@ -121,7 +122,7 @@ pub struct Alert {
     pub web: Option<String>,
     /// Where MET is reached, an `http` or `https` address.
     pub contact: Option<String>,
-    /// A picture of the area on MET's own host, when there is one.
+    /// A picture of the area, an `http` or `https` address, when MET names one.
     pub map: Option<String>,
 }
 
@@ -225,7 +226,8 @@ codes! {
     /// The colour of a warning (MET's `awareness_level`). A level that is not known is not no
     /// level: show such a warning.
     Level {
-        /// The danger is over, or the warning was a mistake. See [`Alert::is_lifted`].
+        /// The danger is over, or the warning was a mistake. See [`Alert::is_lifted`]. Only when
+        /// MET says green wherever it gives a colour.
         Green = "green",
         /// Be aware.
         Yellow = "yellow",
@@ -416,19 +418,38 @@ impl Properties {
     }
 
     /// The colour, from `awareness_level` (`"2; yellow; Moderate"`) and `riskMatrixColor`
-    /// (`"Yellow"`). MET says they agree; should they not, the more serious one holds.
+    /// (`"Yellow"`). MET says they agree; should they not, the more serious warning colour holds.
+    /// Green takes a warning out of force, so it is the answer only when every field given says it.
     fn level(&self) -> Level {
-        let awareness = self
-            .text("awareness_level")
-            .and_then(|level| level.split(';').nth(1).map(str::to_owned));
-
-        [awareness, self.text("riskMatrixColor")]
+        let given: Vec<Level> = ["awareness_level", "riskMatrixColor"]
             .into_iter()
-            .flatten()
-            .map(|colour| Level::from(colour.trim().to_ascii_lowercase()))
-            // An unknown one has no number, which sorts below every number.
-            .max_by_key(Level::number)
+            .filter_map(|name| self.colour(name))
+            .collect();
+        let warns = given
+            .iter()
+            .filter(|level| level.number() > Level::Green.number())
+            .max_by_key(|level| level.number());
+        let unknown = given.iter().find(|level| level.number().is_none());
+
+        warns
+            .or(unknown)
+            .or(given.first())
+            .cloned()
             .unwrap_or_else(|| Level::Unknown(String::new()))
+    }
+
+    /// The colour one field names, or what it holds instead. `None` for a field that is not given:
+    /// absent, `null` or empty.
+    fn colour(&self, name: &str) -> Option<Level> {
+        let text = match self.0.get(name)? {
+            Value::Null => return None,
+            value @ Value::String(_) => string(value)?.to_owned(),
+            other => other.to_string(),
+        };
+        // `awareness_level` has the colour between semicolons; `riskMatrixColor` is the colour.
+        let colour = text.split(';').nth(1).unwrap_or(&text);
+
+        Some(Level::from(colour.trim().to_ascii_lowercase()))
     }
 
     /// A height, which MET has sent both as a number and as text.
@@ -493,21 +514,29 @@ fn shape(geometry: &Value) -> Option<Vec<Polygon>> {
 
     match geometry.get("type")?.as_str()? {
         "Polygon" => Some(vec![polygon(coordinates)?]),
-        "MultiPolygon" => each(coordinates, 1, polygon),
+        "MultiPolygon" => each(coordinates, polygon),
         _ => None,
     }
 }
 
 fn polygon(rings: &Value) -> Option<Polygon> {
-    each(rings, 1, |ring| each(ring, SHORTEST_RING, position))
+    each(rings, ring)
 }
 
-/// Every item of an array of at least `least`, read by `read`, or nothing.
-fn each<T>(values: &Value, least: usize, read: impl Fn(&Value) -> Option<T>) -> Option<Vec<T>> {
-    let values = values.as_array()?;
-    if values.len() < least {
-        return None;
-    }
+/// A closed ring of three corners at least. Less is no area.
+fn ring(points: &Value) -> Option<Vec<[f64; 2]>> {
+    let points = each(points, position)?;
+    let first = points.first()?;
+    let mut others = points.iter().filter(|point| *point != first);
+    let second = others.next()?;
+    let an_area = points.last() == Some(first) && others.any(|point| point != second);
+
+    an_area.then_some(points)
+}
+
+/// Every item of an array that has some, read by `read`, or nothing.
+fn each<T>(values: &Value, read: impl Fn(&Value) -> Option<T>) -> Option<Vec<T>> {
+    let values = values.as_array().filter(|values| !values.is_empty())?;
 
     values.iter().map(read).collect()
 }

@@ -86,6 +86,30 @@ async fn the_nowcast_is_asked_for_at_its_own_address_and_kept_apart_from_the_for
 }
 
 #[laravel::test(app = create)]
+async fn a_nowcast_is_kept_under_the_name_it_has_had(app: Application) {
+    let _http = fake().with(MET, covered());
+    let met = app.resolve::<MetClient>().await;
+
+    nowcast(&app).await.expect("a nowcast");
+    met.nowcast(Place::new(59.9139, 10.7522, Some(23.0)).expect("Oslo"))
+        .await
+        .expect("a nowcast up there");
+
+    // The copies in the cache outlast a deploy.
+    for key in ["yr:nowcast:599139:107522:", "yr:nowcast:599139:107522:23"] {
+        assert!(cache::has(key).await.expect("the cache"), "{key}");
+    }
+}
+
+#[laravel::test(app = create)]
+async fn a_nowcast_that_expires_far_ahead_is_current_for_two_days(app: Application) {
+    stop_the_clock(&app);
+    let _http = fake().with(MET, covered().header("expires", &http_date(30 * 24 * 60)));
+
+    assert_eq!(nowcast(&app).await.expect("a nowcast").expires, timestamp(48 * 60));
+}
+
+#[laravel::test(app = create)]
 async fn with_coverage_the_rates_and_the_next_hours_symbol_are_read(app: Application) {
     let nowcast = read(&app, COVERED).await.expect("a nowcast");
 

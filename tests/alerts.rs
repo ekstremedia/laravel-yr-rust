@@ -311,6 +311,47 @@ async fn the_level_is_the_more_serious_of_the_two_that_met_gives() {
 }
 
 #[laravel::test]
+async fn green_lifts_only_when_every_colour_given_says_green() {
+    let green = "1; green; Minor";
+    let unknown = |sent: &str| Level::Unknown(sent.to_owned());
+    let cases = [
+        (json!("5; purple; Cosmic"), json!("Green"), unknown("purple")),
+        (json!(green), json!("Purple"), unknown("purple")),
+        (json!("garbled"), json!("Green"), unknown("garbled")),
+        (json!(green), json!("garbled"), unknown("garbled")),
+        (json!("3"), json!("Green"), unknown("3")),
+        (json!(green), json!("3"), unknown("3")),
+        (json!(3), json!("Green"), unknown("3")),
+        (json!(green), json!("Green"), Level::Green),
+        (json!(green), Value::Null, Level::Green),
+        (Value::Null, json!("Green"), Level::Green),
+        // An empty field is no field, as everywhere.
+        (json!(green), json!(" "), Level::Green),
+        // A warning colour that can be read holds beside one that cannot.
+        (json!("3"), json!("Yellow"), Level::Yellow),
+        (json!("2; yellow; Moderate"), json!("3"), Level::Yellow),
+    ];
+
+    for (awareness, matrix, expected) in cases {
+        let app = create();
+        app.scope(async || {
+            let warning = changed(&app, |warning| {
+                warning["properties"]["awareness_level"] = awareness.clone();
+                warning["properties"]["riskMatrixColor"] = matrix.clone();
+            })
+            .await;
+            let case = format!("{awareness} and {matrix}");
+
+            assert_eq!(warning.level, expected, "{case}");
+            assert_eq!(warning.is_in_force(timestamp(0)), expected != Level::Green, "{case}");
+            // The copy says the same.
+            assert_eq!(alerts(&app).await.expect("the copy").alerts.list, [warning], "{case}");
+        })
+        .await;
+    }
+}
+
+#[laravel::test]
 async fn a_warning_with_little_in_it_is_still_listed_and_in_force() {
     let app = create();
     app.scope(async || {
@@ -374,6 +415,14 @@ async fn a_shape_that_cannot_be_read_in_full_is_none_and_never_a_part() {
         json!({ "type": "Polygon", "coordinates": [ring, off_earth] }),
         json!({ "type": "MultiPolygon", "coordinates": [[ring], [["x", "y"]]] }),
         json!({ "type": "MultiPolygon", "coordinates": [] }),
+        // Not closed.
+        json!({ "type": "Polygon", "coordinates": [[[10.0, 60.0], [11.0, 60.0], [11.0, 61.0], [10.0, 61.0]]] }),
+        // Closed, but of one point, or of two.
+        json!({ "type": "Polygon", "coordinates": [[[10.0, 60.0], [10.0, 60.0], [10.0, 60.0], [10.0, 60.0]]] }),
+        json!({ "type": "Polygon", "coordinates": [[[10.0, 60.0], [11.0, 60.0], [11.0, 60.0], [10.0, 60.0]]] }),
+        // A hole that is not closed, and a second area that is not.
+        json!({ "type": "Polygon", "coordinates": [ring, [[10.1, 60.1], [10.2, 60.1], [10.2, 60.2], [10.1, 60.2]]] }),
+        json!({ "type": "MultiPolygon", "coordinates": [[ring], [open]] }),
     ];
 
     for geometry in cases {
@@ -475,13 +524,63 @@ async fn an_old_list_is_used_for_less_than_three_hours_past_its_expiry(app: Appl
     let _http = fake().with(MET, client::sequence().push(norwegian()).when_empty(500));
     alerts(&app).await.expect("the warnings");
 
-    app.travel(189.minutes());
+    // It expired 10 minutes after noon.
+    app.travel_to(timestamp(190) - SignedDuration::from_secs(1));
     assert!(alerts(&app).await.expect("the old list").stale);
 
-    app.travel(1.minute());
-    // Past the hold of the request that just failed.
+    // Three hours past that it is no answer, also while the failure just now holds MET off.
+    app.travel_to(timestamp(190));
+    assert!(matches!(alerts(&app).await, Err(Error::NotNow)));
+
     app.travel(1.minute());
     assert!(matches!(alerts(&app).await, Err(Error::Refused(status)) if status == 500));
+}
+
+#[laravel::test(app = create)]
+async fn an_expires_far_ahead_is_believed_for_three_hours_only(app: Application) {
+    stop_the_clock(&app);
+    // Two days ahead, as a cache between here and MET might say by mistake.
+    let far = http_date(2 * 24 * 60);
+    let http = fake().with(
+        MET,
+        client::sequence()
+            .push(norwegian().header("expires", &far))
+            .push(client::response().status(304).header("expires", &far)),
+    );
+
+    assert_eq!(alerts(&app).await.expect("the warnings").expires, timestamp(180));
+    app.travel(179.minutes());
+    alerts(&app).await.expect("the copy");
+    http.assert_sent_count(1);
+
+    app.travel(1.minute());
+    assert_eq!(alerts(&app).await.expect("renewed").expires, timestamp(360));
+    http.assert_sent_count(2);
+}
+
+#[laravel::test(app = create)]
+async fn the_two_languages_hold_the_same_warnings_and_shapes(app: Application) {
+    let _http = fake().with(
+        MET,
+        client::sequence()
+            .push(norwegian())
+            .push(client::response().body(ENGLISH)),
+    );
+
+    let norwegian = alerts(&app).await.expect("the warnings").alerts;
+    let english = alerts_in(&app, Language::English).await.expect("in English").alerts;
+
+    assert_eq!(ids(&norwegian), ids(&english));
+    for (one, other) in norwegian.list.iter().zip(&english.list) {
+        assert!(one.shape.is_some(), "{}", one.id);
+        assert_eq!(one.shape, other.shape, "{}", one.id);
+        assert_eq!(
+            (&one.event, &one.level, &one.domain, one.onset, one.expires),
+            (&other.event, &other.level, &other.domain, other.onset, other.expires),
+            "{}",
+            one.id
+        );
+    }
 }
 
 #[laravel::test(app = create)]
