@@ -47,11 +47,12 @@ These are yours to keep:
 
 ## Install
 
-It is not on crates.io. In `Cargo.toml`:
+Use 0.4 with Laravel for Rust 0.6. Applications on Laravel 0.5 can stay on v0.3.0.
+Add the GitHub tag to `Cargo.toml`.
 
 ```toml
 [dependencies]
-laravel-yr = { git = "https://github.com/ekstremedia/laravel-yr-rust", tag = "v0.3.0" }
+laravel-yr = { git = "https://github.com/ekstremedia/laravel-yr-rust", tag = "v0.4.0" }
 ```
 
 Add the provider:

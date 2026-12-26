@@ -3,6 +3,10 @@
 The answer structs, and what they hold, have public fields that an application may name in full, so a
 new field on one is a minor-version change.
 
+## 0.4.0 - 2026-12-26
+
+- Requires Laravel for Rust 0.6. The provider, forecasts, nowcasts, alerts and cache format are unchanged.
+
 ## 0.3.0 - 2026-12-25
 
 - `MetClient::alerts`: the weather warnings MET's MetAlerts 2.0 has out now (`current.json`), in

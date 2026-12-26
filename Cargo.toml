@@ -1,6 +1,6 @@
 [package]
 name = "laravel-yr"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.99"
 description = "MET Norway's weather forecasts, nowcasts and warnings for Laravel for Rust, fetched by MET's rules. Unofficial."
@@ -10,7 +10,7 @@ publish = false
 
 [dependencies]
 flate2 = "1"
-laravel-rust = { version = "0.5", default-features = false }
+laravel-rust = { version = "0.6", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
