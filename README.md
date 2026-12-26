@@ -1,4 +1,4 @@
-# laravel-yr
+# laravel-yr-rust
 
 Weather forecasts from MET Norway for [Laravel for Rust](https://github.com/laravel/rust-framework),
 fetched by MET's rules and typed: hour by hour, day by day, with icons and sunset, the rain of the
