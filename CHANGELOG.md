@@ -3,6 +3,11 @@
 The answer structs, and what they hold, have public fields that an application may name in full, so a
 new field on one is a minor-version change.
 
+## 0.5.0 - 2026-12-28
+
+- Accept Laravel for Rust `>=0.6, <1` and test the minimum and latest releases in CI.
+  The weather API and cache format are unchanged.
+
 ## 0.4.0 - 2026-12-26
 
 - Requires Laravel for Rust 0.6. The provider, forecasts, nowcasts, alerts and cache format are unchanged.

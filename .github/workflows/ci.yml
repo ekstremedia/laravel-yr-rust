@@ -14,11 +14,17 @@ env:
 
 jobs:
   checks:
+    strategy:
+      matrix:
+        laravel: ["0.6.0", "latest"]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
+      - name: Select the minimum supported Laravel version
+        if: matrix.laravel != 'latest'
+        run: cargo update -p laravel-rust --precise "${{ matrix.laravel }}"
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       # No test reaches MET: each fakes the HTTP client.

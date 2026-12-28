@@ -47,13 +47,27 @@ These are yours to keep:
 
 ## Install
 
-Use 0.4 with Laravel for Rust 0.6. Applications on Laravel 0.5 can stay on v0.3.0.
+The provider accepts Laravel for Rust `>=0.6, <1`. It has been tested with 0.6.0 and 0.7.0.
+Later 0.x releases can change the provider API, so test your application when you upgrade.
+For Laravel 0.5 use v0.3.0.
 Add the GitHub tag to `Cargo.toml`.
 
 ```toml
 [dependencies]
-laravel-yr = { git = "https://github.com/ekstremedia/laravel-yr-rust", tag = "v0.4.0" }
+laravel-yr = { git = "https://github.com/ekstremedia/laravel-yr-rust", tag = "v0.5.0" }
 ```
+
+The application and the provider must use the same version of `laravel-rust`.
+[Cargo can select two versions](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#multiple-version-requirements)
+on a fresh install or update. For example, if the application uses 0.6.0 and Cargo selected
+0.7.0 for the provider, align them and check the tree.
+
+```sh
+cargo update -p laravel-rust@0.7.0 --precise 0.6.0
+cargo tree --locked -i laravel-rust --depth 1
+```
+
+Use the versions from your own tree and commit the application's `Cargo.lock`.
 
 Add the provider:
 
